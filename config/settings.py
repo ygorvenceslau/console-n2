@@ -169,3 +169,6 @@ CONSOLE_SSH_HOST = CONSOLE_SERVIDOR_IP
 CONSOLE_SSH_USUARIO = "console-ssh"
 CONSOLE_SSH_CHAVE = os.environ.get("CONSOLE_SSH_CHAVE", str(Path.home() / ".console-n2" / "id_ed25519"))
 CONSOLE_SSH_KNOWN_HOSTS = os.environ.get("CONSOLE_SSH_KNOWN_HOSTS", str(Path.home() / ".console-n2" / "known_hosts"))
+
+# --- DNS (BIND 9) ---
+CONSOLE_DNS_DIR = os.environ.get("CONSOLE_DNS_DIR", "/var/lib/bind/console")

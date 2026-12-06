@@ -8,6 +8,7 @@ MENU = [
     ("arquivos", "Arquivos (FTP)"),
     ("email", "E-mail"),
     ("ssh", "Acesso SSH"),
+    ("dns", "DNS"),
     ("logs", "Logs técnicos"),
 ]
 

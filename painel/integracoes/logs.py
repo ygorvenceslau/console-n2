@@ -18,6 +18,7 @@ FONTES = {
     "postfix": {"nome": "Postfix · SMTP", "journal": POSTFIX},
     "dovecot": {"nome": "Dovecot · IMAP", "journal": ["-u", "dovecot"]},
     "ssh": {"nome": "OpenSSH · SSH", "journal": ["-u", "ssh"]},
+    "named": {"nome": "BIND · DNS", "journal": ["-u", "named"]},
 }
 LINHAS = [20, 50, 100, 200]
 PERIODOS = {

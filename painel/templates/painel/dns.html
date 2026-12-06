@@ -1,0 +1,145 @@
+{% extends "painel/base.html" %}
+{% block titulo %}DNS{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">DNS interno · BIND 9</h1>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'dns' %}">⟳ Atualizar</a>
+</div>
+<p class="text-muted small">Zonas <code>{{ zona }}</code> e <code>{{ zona_rev }}</code> geradas pelo console, validadas com <code>named-checkzone</code> antes de entrar em uso e recarregadas com <code>rndc</code>. Consultas e recursão só para a rede 192.168.100.0/24.</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Serviço (systemd: named)</div>
+    {% if estado.estado == "ativo" %}<span class="badge text-bg-success">● Ativo</span>
+    {% elif estado.estado == "inativo" %}<span class="badge text-bg-secondary">○ Inativo</span>
+    {% elif estado.estado == "falha" %}<span class="badge text-bg-danger">✖ Falha</span>
+    {% else %}<span class="badge text-bg-warning">? Desconhecido</span>{% endif %}
+    <div class="small text-muted">{{ estado.detalhe }}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Porta 53 (TCP)</div>
+    <div>{% if porta.aberta %}✔ aberta{% else %}✖ fechada{% endif %} <span class="small text-muted">({{ porta.duracao_ms }} ms)</span></div>
+    <div class="small text-muted">teste de conexão TCP às {{ porta.instante|slice:"11:" }}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Zona</div>
+    <div><code>{{ zona }}</code></div>
+    <div class="small text-muted">{{ registros|length }} registro(s) gerenciado(s) + SOA, NS e ns1</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Serial publicado pelo servidor</div>
+    <div class="fs-5">{{ serial|default:"— sem resposta" }}</div>
+    <div class="small text-muted">consultado agora no próprio DNS</div>
+  </div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Registros da zona</h2>
+      <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Nome</th><th>Tipo</th><th>Valor</th><th>TTL</th><th>PTR</th>{% if pode_alterar %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        <tr class="text-muted"><td>ns1</td><td>A</td><td>{{ servidor_ip }}</td><td>300</td><td>—</td>{% if pode_alterar %}<td class="small">fixo</td>{% endif %}</tr>
+        {% for r in registros %}
+          <tr {% if editando == r.pk %}class="table-warning"{% endif %}>
+            <td>{{ r.nome }}</td><td>{{ r.tipo }}</td>
+            <td>{% if r.tipo == "MX" %}{{ r.prioridade }} {% endif %}{{ r.valor }}</td>
+            <td>{{ r.ttl }}</td><td>{% if r.gerar_ptr %}✔{% else %}—{% endif %}</td>
+            {% if pode_alterar %}
+            <td class="text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="?editar={{ r.pk }}">Editar</a>
+              <form method="post" action="{% url 'dns_remover' r.pk %}" class="d-inline"
+                    onsubmit="return confirm('Remover {{ r.nome }} {{ r.tipo }} {{ r.valor }} da zona {{ zona }} no servidor {{ servidor_ip }}? Os clientes deixarão de resolver esse registro (a versão atual fica guardada para restauração).');">
+                {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-muted">Nenhum registro gerenciado ainda.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div></div>
+
+    {% if pode_alterar %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">{% if editando %}Alterar registro{% else %}Novo registro{% endif %}</h2>
+      {% if erro_form %}<div class="alert alert-danger" role="alert">✖ Alteração recusada; a versão em uso foi mantida. {{ erro_form }}</div>{% endif %}
+      <form method="post" action="{% url 'dns_salvar' %}" class="row g-2" novalidate
+            onsubmit="document.getElementById('btn-dns').disabled=true;document.getElementById('dns-pend').classList.remove('d-none');">
+        {% csrf_token %}
+        {% if editando %}<input type="hidden" name="id" value="{{ editando }}">{% endif %}
+        <div class="col-6 col-md-3"><label class="form-label" for="f-nome">Nome</label>
+          <input id="f-nome" name="nome" class="form-control" value="{{ form.nome }}" placeholder="intranet" required maxlength="63"></div>
+        <div class="col-6 col-md-2"><label class="form-label" for="f-tipo">Tipo</label>
+          <select id="f-tipo" name="tipo" class="form-select">{% for t in tipos %}<option {% if form.tipo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-4"><label class="form-label" for="f-valor">Valor</label>
+          <input id="f-valor" name="valor" class="form-control" value="{{ form.valor }}" placeholder="192.168.100.10" required maxlength="255"></div>
+        <div class="col-6 col-md-3"><label class="form-label" for="f-ttl">TTL (s)</label>
+          <input id="f-ttl" name="ttl" type="number" min="60" max="86400" class="form-control" value="{{ form.ttl|default:300 }}"></div>
+        <div class="col-6 col-md-3"><label class="form-label" for="f-prio">Prioridade (MX)</label>
+          <input id="f-prio" name="prioridade" type="number" min="0" max="65535" class="form-control" value="{{ form.prioridade|default_if_none:'' }}"></div>
+        <div class="col-12 col-md-5 d-flex align-items-end"><div class="form-check">
+          <input class="form-check-input" type="checkbox" id="f-ptr" name="gerar_ptr" {% if form.gerar_ptr %}checked{% endif %}>
+          <label class="form-check-label" for="f-ptr">Gerar PTR na zona reversa (só tipo A)</label></div></div>
+        <div class="col-12">
+          <div class="form-text mb-2">Nome: um rótulo (ex.: <code>intranet</code>) ou <code>@</code> para MX/TXT da raiz. A: IPv4 de 192.168.100.0/24. CNAME/MX: nome da zona ou FQDN terminado em ponto.</div>
+          <button id="btn-dns" class="btn btn-success" type="submit">Validar e aplicar</button>
+          {% if editando %}<a class="btn btn-outline-secondary" href="{% url 'dns' %}">Cancelar</a>{% endif %}
+          <span id="dns-pend" class="small text-muted d-none" role="status">⏳ Validando com named-checkzone, recarregando e conferindo o serial…</span>
+        </div>
+      </form>
+    </div></div>
+    {% else %}
+    <div class="alert alert-secondary" role="note">🔒 Seu perfil ({{ perfil }}) pode consultar o DNS; alterar registros é exclusivo do administrador.</div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Consultar o servidor (dig @{{ servidor_ip }})</h2>
+      <form method="get" class="row g-2">
+        <div class="col-7"><label class="form-label visually-hidden" for="q">Nome</label>
+          <input id="q" name="q" class="form-control" placeholder="site, inexistente ou 192.168.100.10" value="{{ request.GET.q }}"></div>
+        <div class="col-3"><label class="form-label visually-hidden" for="qt">Tipo</label>
+          <select id="qt" name="qt" class="form-select">{% for t in consulta_tipos %}<option {% if request.GET.qt == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+        <div class="col-2"><button class="btn btn-primary w-100" type="submit">dig</button></div>
+      </form>
+      {% if consulta_erro %}<div class="alert alert-danger mt-2 mb-0">✖ {{ consulta_erro }}</div>{% endif %}
+      {% if consulta %}
+        <div class="mt-2 small"><code>{{ consulta.consulta }}</code> → status
+          <span class="badge {% if consulta.status == 'NOERROR' %}text-bg-success{% elif consulta.status == 'NXDOMAIN' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ consulta.status }}</span></div>
+        <pre class="border rounded p-2 bg-light small mt-1 mb-0" style="white-space:pre-wrap">{% for l in consulta.respostas %}{{ l }}
+{% empty %}(sem registros na resposta){% endfor %}</pre>
+      {% endif %}
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Versões aplicadas</h2>
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Serial</th><th>Alteração</th><th></th></tr></thead>
+        <tbody>
+        {% for v in versoes %}
+          <tr><td class="small">{{ v.serial }}{% if forloop.first %} <span class="badge text-bg-success">em uso</span>{% endif %}</td>
+            <td class="small">{{ v.motivo }}<div class="text-muted">{{ v.autor }} · {{ v.criada_em|date:"d/m H:i:s" }}</div></td>
+            <td>{% if pode_alterar and not forloop.first %}
+              <form method="post" action="{% url 'dns_restaurar' v.pk %}" onsubmit="return confirm('Restaurar os registros da versão {{ v.serial }} na zona {{ zona }}? Será publicada como uma versão nova.');">
+                {% csrf_token %}<button class="btn btn-sm btn-outline-success" type="submit">Restaurar</button></form>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-muted small">Nenhuma versão.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <h2 class="h6">Logs do named (últimas 24 h)</h2>
+      {% if logs_erro %}<div class="alert alert-danger small mb-0">✖ {{ logs_erro }}</div>{% else %}
+      <pre class="border rounded p-2 bg-dark text-light small mb-0" style="max-height:260px;overflow:auto;white-space:pre-wrap">{% for l in logs %}{% if l.alerta %}<span class="text-warning">⚠ {{ l.texto }}</span>{% else %}{{ l.texto }}{% endif %}
+{% empty %}(sem registros){% endfor %}</pre>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

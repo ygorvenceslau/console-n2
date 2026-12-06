@@ -1,0 +1,18 @@
+// Console N2 — opções do BIND 9 (copiado para /etc/bind/named.conf.options)
+acl laboratorio { 127.0.0.1; 192.168.100.0/24; };
+
+options {
+    directory "/var/cache/bind";
+
+    // Escuta apenas no loopback e na rede interna do laboratório (nunca na interface NAT).
+    listen-on { 127.0.0.1; 192.168.100.10; };
+    listen-on-v6 { none; };
+
+    // Consultas e recursão só para a rede autorizada: não é um resolvedor aberto.
+    allow-query { laboratorio; };
+    recursion yes;
+    allow-recursion { laboratorio; };
+    allow-transfer { none; };
+
+    dnssec-validation auto;
+};

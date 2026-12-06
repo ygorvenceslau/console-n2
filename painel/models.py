@@ -41,3 +41,54 @@ class EstadoHostname(models.Model):
     def pendente(self):
         """True quando há uma alteração ainda não restaurada."""
         return bool(self.original)
+
+
+class Auditoria(models.Model):
+    """Trilha de auditoria persistente. O painel só cria registros: não há tela para editar ou excluir.
+    Isso não torna o registro inviolável para quem administra o banco ou o sistema."""
+    instante = models.DateTimeField(auto_now_add=True, db_index=True)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                on_delete=models.SET_NULL, related_name="+")
+    username = models.CharField(max_length=150, blank=True)
+    perfil = models.CharField(max_length=20, blank=True)
+    recurso = models.CharField(max_length=60)
+    acao = models.CharField(max_length=80)
+    resultado = models.CharField(max_length=20)       # sucesso | falha | recusado | desconhecido
+    correlacao = models.CharField(max_length=36, db_index=True)
+    detalhe = models.TextField(blank=True)
+    origem_ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "evento de auditoria"
+        verbose_name_plural = "auditoria"
+        ordering = ["-instante"]
+
+
+class DnsRegistro(models.Model):
+    """Registro da zona empresa.test gerenciado pelo console (fonte da verdade dos arquivos de zona)."""
+    TIPOS = [("A", "A"), ("CNAME", "CNAME"), ("MX", "MX"), ("TXT", "TXT")]
+    nome = models.CharField(max_length=63)                # rótulo relativo à zona ou "@"
+    tipo = models.CharField(max_length=5, choices=TIPOS)
+    valor = models.CharField(max_length=255)
+    prioridade = models.PositiveIntegerField(null=True, blank=True)   # só MX
+    ttl = models.PositiveIntegerField(default=300)
+    gerar_ptr = models.BooleanField(default=False)        # só A: cria o PTR na zona reversa
+
+    class Meta:
+        ordering = ["nome", "tipo", "valor"]
+
+    def como_dict(self):
+        return {"nome": self.nome, "tipo": self.tipo, "valor": self.valor,
+                "prioridade": self.prioridade, "ttl": self.ttl, "gerar_ptr": self.gerar_ptr}
+
+
+class DnsVersao(models.Model):
+    """Cada versão aplicada da zona (instantâneo dos registros) para consulta e restauração."""
+    serial = models.BigIntegerField(unique=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+    autor = models.CharField(max_length=150, blank=True)
+    motivo = models.CharField(max_length=200)
+    registros = models.JSONField()
+
+    class Meta:
+        ordering = ["-serial"]
