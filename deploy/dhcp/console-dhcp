@@ -2,27 +2,38 @@
 # Operações predefinidas do Console N2 para o Kea DHCPv4.
 # Única ação de DHCP liberada no sudo para o usuário do console. Não recebe caminhos nem valores:
 # lê sempre o arquivo de preparação fixo gerado pelo console.
+#
+# O AppArmor do Debian só deixa o kea-dhcp4 abrir o próprio arquivo /etc/kea/kea-dhcp4.conf.
+# Por isso a validação coloca o candidato nesse caminho, testa com -t e, se for recusado,
+# devolve na hora o arquivo anterior. O serviço em execução não relê o arquivo nesse intervalo
+# (o Kea só lê a configuração ao iniciar), então ele continua com a versão válida.
 set -euo pipefail
 STAGE=/var/lib/console-dhcp/kea-dhcp4.conf
 CONF=/etc/kea/kea-dhcp4.conf
-# O AppArmor do Debian só deixa o kea-dhcp4 ler arquivos em /etc/kea: o candidato é validado lá.
-CAND=/etc/kea/kea-dhcp4.conf.candidato
+BAK=/etc/kea/kea-dhcp4.conf.anterior
 UNIT=kea-dhcp4-server
 KEA=/usr/sbin/kea-dhcp4
 GRUPO=root; getent group _kea >/dev/null && GRUPO=_kea
 
+testar_candidato() {
+  cp -a "$CONF" "$BAK"
+  install -m 640 -o root -g "$GRUPO" "$STAGE" "$CONF"
+  if ! "$KEA" -t "$CONF"; then
+    cp -a "$BAK" "$CONF"
+    echo "ERRO: configuração recusada; o arquivo anterior foi mantido." >&2
+    return 1
+  fi
+}
+
 case "${1:-}" in
   validar)
-    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CAND"
-    "$KEA" -t "$CAND"
+    testar_candidato
+    cp -a "$BAK" "$CONF"          # só validação: deixa o arquivo como estava
     ;;
   aplicar)
-    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CAND"
-    "$KEA" -t "$CAND" >/dev/null
-    [ -f "$CONF" ] && cp -a "$CONF" "$CONF.anterior"
-    install -m 640 -o root -g "$GRUPO" "$CAND" "$CONF"
+    testar_candidato
     if ! systemctl restart "$UNIT"; then
-      [ -f "$CONF.anterior" ] && install -m 640 -o root -g "$GRUPO" "$CONF.anterior" "$CONF"
+      cp -a "$BAK" "$CONF"
       systemctl restart "$UNIT" || true
       echo "ERRO: o serviço não reiniciou com a nova configuração; a anterior foi restaurada." >&2
       exit 3
