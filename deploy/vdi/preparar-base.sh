@@ -78,4 +78,4 @@ echo "$VERSAO preparada em $(date -Is)" > /etc/lab-versao
 
 echo "== Pronto. A VM vai desligar em 10 s."
 sleep 10
-systemctl poweroff
+systemctl poweroff -i
