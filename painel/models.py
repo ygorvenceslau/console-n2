@@ -92,3 +92,43 @@ class DnsVersao(models.Model):
 
     class Meta:
         ordering = ["-serial"]
+
+
+class DhcpReserva(models.Model):
+    """Reserva de endereço fixo por MAC no Kea DHCPv4."""
+    mac = models.CharField(max_length=17, unique=True)
+    ip = models.GenericIPAddressField(protocol="IPv4", unique=True)
+    hostname = models.CharField(max_length=63, blank=True)
+
+    class Meta:
+        ordering = ["ip"]
+
+    def como_dict(self):
+        return {"mac": self.mac, "ip": self.ip, "hostname": self.hostname}
+
+
+class DhcpConfig(models.Model):
+    """Parâmetros da sub-rede (linha única)."""
+    pool_inicio = models.GenericIPAddressField(protocol="IPv4", default="192.168.100.100")
+    pool_fim = models.GenericIPAddressField(protocol="IPv4", default="192.168.100.150")
+    lease_s = models.PositiveIntegerField(default=3600)
+
+    @classmethod
+    def atual(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def como_dict(self):
+        return {"pool_inicio": self.pool_inicio, "pool_fim": self.pool_fim, "lease_s": self.lease_s}
+
+
+class DhcpVersao(models.Model):
+    """Configuração aplicada (parâmetros + reservas) para consulta e restauração."""
+    criada_em = models.DateTimeField(auto_now_add=True)
+    autor = models.CharField(max_length=150, blank=True)
+    motivo = models.CharField(max_length=200)
+    config = models.JSONField()
+    reservas = models.JSONField()
+
+    class Meta:
+        ordering = ["-criada_em", "-pk"]

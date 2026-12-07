@@ -1,0 +1,123 @@
+{% extends "painel/base.html" %}
+{% block titulo %}DHCP{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">DHCP · Kea DHCPv4</h1>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'dhcp' %}">⟳ Atualizar</a>
+</div>
+<p class="text-muted small">Sub-rede 192.168.100.0/24 na interface <code>{{ interface }}</code> (somente a rede interna do laboratório). Cada alteração é validada com <code>kea-dhcp4 -t</code> antes de entrar em uso; se o serviço não reiniciar, a configuração anterior volta.</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Serviço (kea-dhcp4-server)</div>
+    {% if estado.estado == "ativo" %}<span class="badge text-bg-success">● Ativo</span>
+    {% elif estado.estado == "inativo" %}<span class="badge text-bg-secondary">○ Inativo</span>
+    {% elif estado.estado == "falha" %}<span class="badge text-bg-danger">✖ Falha</span>
+    {% else %}<span class="badge text-bg-warning">? Desconhecido</span>{% endif %}
+    <div class="small text-muted">{{ estado.detalhe }}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Porta 67/UDP</div>
+    <div>{% if escutando %}✔ escutando{% elif escutando is None %}? não verificado{% else %}✖ sem socket{% endif %}</div>
+    <div class="small text-muted">conferido com ss</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Faixa dinâmica</div>
+    <div>{{ cfg.pool_inicio }} – {{ cfg.pool_fim }}</div>
+    <div class="small text-muted">concessão de {{ cfg.lease_s }} s · DNS 192.168.100.10 · sem gateway</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Reservas · concessões</div>
+    <div class="fs-5">{{ reservas|length }} · {{ concessoes|length|default:0 }}</div>
+    <div class="small text-muted">reserva = regra; concessão = endereço entregue</div>
+  </div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Concessões (lidas do arquivo de leases do Kea)</h2>
+      {% if concessoes_erro %}<div class="alert alert-danger small mb-0">✖ {{ concessoes_erro }}</div>{% else %}
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Endereço</th><th>Cliente (MAC)</th><th>Nome</th><th>Validade</th><th>Situação</th></tr></thead>
+        <tbody>
+        {% for c in concessoes %}
+          <tr><td>{{ c.ip }}{% if c.reserva %} <span class="badge text-bg-info">reserva</span>{% endif %}</td>
+            <td><code class="small">{{ c.mac }}</code></td><td class="small">{{ c.hostname|default:"—" }}</td>
+            <td class="small">até {{ c.expira }}{% if c.situacao == "ativa" %}<div class="text-muted">faltam {{ c.restante_s }} s</div>{% endif %}</td>
+            <td>{% if c.situacao == "ativa" %}<span class="badge text-bg-success">● ativa</span>{% else %}<span class="badge text-bg-secondary">{{ c.situacao }}</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Nenhuma concessão registrada ainda.</td></tr>{% endfor %}
+        </tbody></table></div>{% endif %}
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Reservas</h2>
+      <table class="table table-sm align-middle mb-2">
+        <thead><tr><th>MAC</th><th>Endereço</th><th>Nome</th>{% if pode_alterar %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for r in reservas %}
+          <tr {% if editando == r.pk %}class="table-warning"{% endif %}><td><code class="small">{{ r.mac }}</code></td><td>{{ r.ip }}</td><td>{{ r.hostname|default:"—" }}</td>
+          {% if pode_alterar %}<td class="text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="?editar={{ r.pk }}">Editar</a>
+            <form method="post" action="{% url 'dhcp_reserva_remover' r.pk %}" class="d-inline"
+                  onsubmit="return confirm('Remover a reserva {{ r.mac }} → {{ r.ip }} no servidor {{ servidor_ip }}? O kea-dhcp4 será reiniciado. A concessão ativa continua até expirar ou o cliente renovar.');">
+              {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button></form></td>{% endif %}</tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Nenhuma reserva.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% if pode_alterar %}
+        {% if erro_form %}<div class="alert alert-danger" role="alert">✖ Alteração recusada; a configuração em uso foi mantida. {{ erro_form }}</div>{% endif %}
+        <form method="post" action="{% url 'dhcp_reserva_salvar' %}" class="row g-2" novalidate
+              onsubmit="return confirm('Aplicar a reserva no servidor {{ servidor_ip }}? O kea-dhcp4 será validado e reiniciado.');">
+          {% csrf_token %}{% if editando %}<input type="hidden" name="id" value="{{ editando }}">{% endif %}
+          <div class="col-md-4"><label class="form-label" for="r-mac">MAC</label>
+            <input id="r-mac" name="mac" class="form-control" value="{{ form.mac }}" placeholder="08:00:27:aa:bb:cc" required></div>
+          <div class="col-md-4"><label class="form-label" for="r-ip">Endereço</label>
+            <input id="r-ip" name="ip" class="form-control" value="{{ form.ip }}" placeholder="192.168.100.20" required></div>
+          <div class="col-md-4"><label class="form-label" for="r-h">Nome (opcional)</label>
+            <input id="r-h" name="hostname" class="form-control" value="{{ form.hostname }}" placeholder="ubuntu"></div>
+          <div class="col-12"><button class="btn btn-success" type="submit">{% if editando %}Salvar alteração{% else %}Criar reserva{% endif %}</button>
+            {% if editando %}<a class="btn btn-outline-secondary" href="{% url 'dhcp' %}">Cancelar</a>{% endif %}</div>
+        </form>
+      {% else %}<div class="alert alert-secondary mb-0">🔒 Seu perfil ({{ perfil }}) pode consultar; alterar o DHCP é exclusivo do administrador.</div>{% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    {% if pode_alterar %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Parâmetros da sub-rede</h2>
+      {% if erro_cfg %}<div class="alert alert-danger">✖ Recusado; configuração em uso mantida. {{ erro_cfg }}</div>{% endif %}
+      <form method="post" action="{% url 'dhcp_config_salvar' %}" class="row g-2" novalidate
+            onsubmit="return confirm('Aplicar os novos parâmetros no servidor {{ servidor_ip }}? O kea-dhcp4 será reiniciado.');">
+        {% csrf_token %}
+        <div class="col-6"><label class="form-label" for="p-i">Início da faixa</label><input id="p-i" name="pool_inicio" class="form-control" value="{% if cfg_form %}{{ cfg_form.pool_inicio }}{% else %}{{ cfg.pool_inicio }}{% endif %}"></div>
+        <div class="col-6"><label class="form-label" for="p-f">Fim da faixa</label><input id="p-f" name="pool_fim" class="form-control" value="{% if cfg_form %}{{ cfg_form.pool_fim }}{% else %}{{ cfg.pool_fim }}{% endif %}"></div>
+        <div class="col-6"><label class="form-label" for="p-l">Concessão (s)</label><input id="p-l" name="lease_s" type="number" min="300" max="86400" class="form-control" value="{% if cfg_form %}{{ cfg_form.lease_s }}{% else %}{{ cfg.lease_s }}{% endif %}"></div>
+        <div class="col-6 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Validar e aplicar</button></div>
+        <div class="form-text">A faixa deve começar em .50 ou depois e não pode incluir 192.168.100.10.</div>
+      </form>
+    </div></div>
+    {% endif %}
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Versões aplicadas</h2>
+      <table class="table table-sm mb-0"><tbody>
+      {% for v in versoes %}
+        <tr><td class="small">{{ v.motivo }}<div class="text-muted">{{ v.autor }} · {{ v.criada_em|date:"d/m H:i:s" }}</div></td>
+          <td>{% if forloop.first %}<span class="badge text-bg-success">em uso</span>{% elif pode_alterar %}
+            <form method="post" action="{% url 'dhcp_restaurar' v.pk %}" onsubmit="return confirm('Restaurar esta versão no servidor {{ servidor_ip }}?');">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-success" type="submit">Restaurar</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td class="text-muted small">Nenhuma versão.</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <h2 class="h6">Logs do Kea (últimas 24 h)</h2>
+      {% if logs_erro %}<div class="alert alert-danger small mb-0">✖ {{ logs_erro }}</div>{% else %}
+      <pre class="border rounded p-2 bg-dark text-light small mb-0" style="max-height:260px;overflow:auto;white-space:pre-wrap">{% for l in logs %}{% if l.alerta %}<span class="text-warning">⚠ {{ l.texto }}</span>{% else %}{{ l.texto }}{% endif %}
+{% empty %}(sem registros){% endfor %}</pre>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

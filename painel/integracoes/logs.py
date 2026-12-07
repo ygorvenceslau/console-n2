@@ -19,6 +19,7 @@ FONTES = {
     "dovecot": {"nome": "Dovecot · IMAP", "journal": ["-u", "dovecot"]},
     "ssh": {"nome": "OpenSSH · SSH", "journal": ["-u", "ssh"]},
     "named": {"nome": "BIND · DNS", "journal": ["-u", "named"]},
+    "kea": {"nome": "Kea · DHCP", "journal": ["-u", "kea-dhcp4-server"]},
 }
 LINHAS = [20, 50, 100, 200]
 PERIODOS = {

@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views, views_dns
+from . import views, views_dhcp, views_dns
 
 urlpatterns = [
     path("login/", auth_views.LoginView.as_view(
@@ -26,4 +26,9 @@ urlpatterns = [
     path("dns/salvar/", views_dns.dns_salvar, name="dns_salvar"),
     path("dns/<int:pk>/remover/", views_dns.dns_remover, name="dns_remover"),
     path("dns/versao/<int:pk>/restaurar/", views_dns.dns_restaurar, name="dns_restaurar"),
+    path("dhcp/", views_dhcp.dhcp, name="dhcp"),
+    path("dhcp/reserva/salvar/", views_dhcp.dhcp_reserva_salvar, name="dhcp_reserva_salvar"),
+    path("dhcp/reserva/<int:pk>/remover/", views_dhcp.dhcp_reserva_remover, name="dhcp_reserva_remover"),
+    path("dhcp/config/", views_dhcp.dhcp_config_salvar, name="dhcp_config_salvar"),
+    path("dhcp/versao/<int:pk>/restaurar/", views_dhcp.dhcp_restaurar, name="dhcp_restaurar"),
 ]

@@ -9,6 +9,7 @@ MENU = [
     ("email", "E-mail"),
     ("ssh", "Acesso SSH"),
     ("dns", "DNS"),
+    ("dhcp", "DHCP"),
     ("logs", "Logs técnicos"),
 ]
 

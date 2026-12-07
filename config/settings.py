@@ -172,3 +172,7 @@ CONSOLE_SSH_KNOWN_HOSTS = os.environ.get("CONSOLE_SSH_KNOWN_HOSTS", str(Path.hom
 
 # --- DNS (BIND 9) ---
 CONSOLE_DNS_DIR = os.environ.get("CONSOLE_DNS_DIR", "/var/lib/bind/console")
+
+# --- DHCP (Kea DHCPv4) ---
+CONSOLE_DHCP_INTERFACE = os.environ.get("CONSOLE_DHCP_INTERFACE", "enp0s8")
+CONSOLE_DHCP_STAGE = "/var/lib/console-dhcp/kea-dhcp4.conf"

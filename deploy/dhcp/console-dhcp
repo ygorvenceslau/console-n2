@@ -1,0 +1,36 @@
+#!/bin/bash
+# Operações predefinidas do Console N2 para o Kea DHCPv4.
+# Única ação de DHCP liberada no sudo para o usuário do console. Não recebe caminhos nem valores:
+# lê sempre o arquivo de preparação fixo gerado pelo console.
+set -euo pipefail
+STAGE=/var/lib/console-dhcp/kea-dhcp4.conf
+CONF=/etc/kea/kea-dhcp4.conf
+UNIT=kea-dhcp4-server
+KEA=/usr/sbin/kea-dhcp4
+GRUPO=root; getent group _kea >/dev/null && GRUPO=_kea
+
+case "${1:-}" in
+  validar)
+    "$KEA" -t "$STAGE"
+    ;;
+  aplicar)
+    "$KEA" -t "$STAGE" >/dev/null
+    [ -f "$CONF" ] && cp -a "$CONF" "$CONF.anterior"
+    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CONF"
+    if ! systemctl restart "$UNIT"; then
+      [ -f "$CONF.anterior" ] && install -m 640 -o root -g "$GRUPO" "$CONF.anterior" "$CONF"
+      systemctl restart "$UNIT" || true
+      echo "ERRO: o serviço não reiniciou com a nova configuração; a anterior foi restaurada." >&2
+      exit 3
+    fi
+    sleep 1
+    systemctl is-active "$UNIT"
+    ;;
+  concessoes)
+    cat /var/lib/kea/kea-leases4.csv.2 /var/lib/kea/kea-leases4.csv 2>/dev/null || true
+    ;;
+  *)
+    echo "uso: console-dhcp validar | aplicar | concessoes" >&2
+    exit 2
+    ;;
+esac
