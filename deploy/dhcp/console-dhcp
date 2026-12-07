@@ -3,8 +3,7 @@
 # Única ação de DHCP liberada no sudo para o usuário do console. Não recebe caminhos nem valores:
 # lê sempre o arquivo de preparação fixo gerado pelo console.
 #
-# O AppArmor do Debian só deixa o kea-dhcp4 abrir o próprio arquivo /etc/kea/kea-dhcp4.conf.
-# Por isso a validação coloca o candidato nesse caminho, testa com -t e, se for recusado,
+# A validação coloca o candidato no caminho oficial /etc/kea/kea-dhcp4.conf, testa com -t e, se for recusado,
 # devolve na hora o arquivo anterior. O serviço em execução não relê o arquivo nesse intervalo
 # (o Kea só lê a configuração ao iniciar), então ele continua com a versão válida.
 set -euo pipefail
@@ -15,10 +14,16 @@ UNIT=kea-dhcp4-server
 KEA=/usr/sbin/kea-dhcp4
 GRUPO=root; getent group _kea >/dev/null && GRUPO=_kea
 
+# O perfil AppArmor do kea-dhcp4 retira do root a capacidade de ignorar permissões, e /etc/kea
+# é 750 _kea:_kea. Por isso a validação roda como _kea, o mesmo usuário do serviço.
+kea_testar() {
+  if id _kea >/dev/null 2>&1; then runuser -u _kea -- "$KEA" -t "$1"; else "$KEA" -t "$1"; fi
+}
+
 testar_candidato() {
   cp -a "$CONF" "$BAK"
   install -m 640 -o root -g "$GRUPO" "$STAGE" "$CONF"
-  if ! "$KEA" -t "$CONF"; then
+  if ! kea_testar "$CONF"; then
     cp -a "$BAK" "$CONF"
     echo "ERRO: configuração recusada; o arquivo anterior foi mantido." >&2
     return 1
