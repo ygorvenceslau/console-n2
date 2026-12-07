@@ -77,7 +77,7 @@
         <td class="small">
           {% if i.estado == "disponível" and i.ip %}
             RDP <code>{{ i.ip }}:3389</code><br>usuário <code>aluno</code>
-            <div class="text-muted">no Ubuntu: <code>xfreerdp /v:{{ i.ip }} /u:aluno</code></div>
+            <div class="text-muted">no Ubuntu: <code>xfreerdp3 /v:{{ i.ip }} /u:aluno /cert:ignore</code></div>
           {% else %}—{% endif %}
         </td>
         <td class="text-nowrap">

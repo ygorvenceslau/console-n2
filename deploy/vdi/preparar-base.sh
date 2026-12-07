@@ -6,7 +6,7 @@
 # Ao final a VM desliga sozinha. Depois disso ela não deve ser ligada de novo (é o modelo).
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Rode com sudo."; exit 1; }
-VERSAO=BASE-LINUX-v1
+VERSAO=BASE-LINUX-v2
 
 echo "== 1. Desktop leve (XFCE) e servidor RDP (xrdp)"
 export DEBIAN_FRONTEND=noninteractive
@@ -39,7 +39,8 @@ if [ -d /etc/ssh ]; then rm -f /etc/ssh/ssh_host_*; ssh-keygen -A >/dev/null 2>&
 make-ssl-cert generate-default-snakeoil --force-overwrite >/dev/null 2>&1 || true
 rm -f /etc/xrdp/rsakeys.ini; xrdp-keygen xrdp auto >/dev/null 2>&1 || true
 echo "$NOME $MAC $(date -Is)" > "$MARCA"
-systemctl restart NetworkManager xrdp 2>/dev/null || true
+# --no-block: este serviço roda ANTES do xrdp; esperar por ele aqui travaria os dois.
+systemctl --no-block restart NetworkManager 2>/dev/null || true
 EOS
 chmod 755 /usr/local/sbin/lab-primeiro-boot
 cat > /etc/systemd/system/lab-primeiro-boot.service << 'EOS'
