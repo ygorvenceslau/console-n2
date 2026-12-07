@@ -4,6 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/ygorvenceslau/console-n2/main/deploy/vdi/atualizar-base.sh | sudo bash
 set -euo pipefail
 sed -i 's/^systemctl restart NetworkManager xrdp.*/systemctl --no-block restart NetworkManager 2>\/dev\/null || true/' /usr/local/sbin/lab-primeiro-boot
+grep -q 'seq 1 30' /usr/local/sbin/lab-primeiro-boot || sed -i 's#^MAC=\$(cat#for i in $(seq 1 30); do [ -e /sys/class/net/enp0s3/address ] \&\& break; sleep 1; done\nMAC=$(cat#' /usr/local/sbin/lab-primeiro-boot
 grep -q -- '--no-block' /usr/local/sbin/lab-primeiro-boot && echo "primeiro boot corrigido"
 systemctl kill lab-primeiro-boot.service 2>/dev/null || true
 rm -f /var/lib/lab-identidade

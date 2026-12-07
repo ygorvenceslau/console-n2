@@ -28,6 +28,8 @@ cat > /usr/local/sbin/lab-primeiro-boot << 'EOS'
 set -u
 MARCA=/var/lib/lab-identidade
 [ -f "$MARCA" ] && exit 0
+# espera a placa da rede interna aparecer (o boot pode chegar aqui antes do udev)
+for i in $(seq 1 30); do [ -e /sys/class/net/enp0s3/address ] && break; sleep 1; done
 MAC=$(cat /sys/class/net/enp0s3/address 2>/dev/null || echo 00:00:00:00:00:00)
 SUF=${MAC//:/}; SUF=${SUF: -6}
 NOME="lab-$SUF"
@@ -46,7 +48,7 @@ chmod 755 /usr/local/sbin/lab-primeiro-boot
 cat > /etc/systemd/system/lab-primeiro-boot.service << 'EOS'
 [Unit]
 Description=Identidade propria da instancia do laboratorio virtual
-After=local-fs.target
+After=local-fs.target systemd-udev-settle.service
 Before=network-online.target xrdp.service
 
 [Service]
