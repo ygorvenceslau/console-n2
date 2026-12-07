@@ -5,18 +5,22 @@
 set -euo pipefail
 STAGE=/var/lib/console-dhcp/kea-dhcp4.conf
 CONF=/etc/kea/kea-dhcp4.conf
+# O AppArmor do Debian só deixa o kea-dhcp4 ler arquivos em /etc/kea: o candidato é validado lá.
+CAND=/etc/kea/kea-dhcp4.conf.candidato
 UNIT=kea-dhcp4-server
 KEA=/usr/sbin/kea-dhcp4
 GRUPO=root; getent group _kea >/dev/null && GRUPO=_kea
 
 case "${1:-}" in
   validar)
-    "$KEA" -t "$STAGE"
+    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CAND"
+    "$KEA" -t "$CAND"
     ;;
   aplicar)
-    "$KEA" -t "$STAGE" >/dev/null
+    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CAND"
+    "$KEA" -t "$CAND" >/dev/null
     [ -f "$CONF" ] && cp -a "$CONF" "$CONF.anterior"
-    install -m 640 -o root -g "$GRUPO" "$STAGE" "$CONF"
+    install -m 640 -o root -g "$GRUPO" "$CAND" "$CONF"
     if ! systemctl restart "$UNIT"; then
       [ -f "$CONF.anterior" ] && install -m 640 -o root -g "$GRUPO" "$CONF.anterior" "$CONF"
       systemctl restart "$UNIT" || true
