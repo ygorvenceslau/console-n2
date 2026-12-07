@@ -28,5 +28,5 @@ echo "== 4. Conferência"
 dig @192.168.100.10 site.empresa.test A +noall +answer
 dig @192.168.100.10 empresa.test MX +noall +answer
 dig @192.168.100.10 -x 192.168.100.10 +noall +answer
-rndc status | head -3
+/usr/sbin/rndc status | head -3
 echo "DNS instalado."
