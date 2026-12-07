@@ -1,0 +1,104 @@
+{% extends "painel/base.html" %}
+{% block titulo %}Laboratório virtual{% endblock %}
+{% block conteudo %}
+{% if transitorio %}<meta http-equiv="refresh" content="5">{% endif %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">Laboratório virtual sob demanda</h1>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'lab' %}">⟳ Atualizar</a>
+  {% if eh_admin %}
+  <form method="post" action="{% url 'lab_reconciliar' %}" class="m-0">{% csrf_token %}
+    <button class="btn btn-sm btn-outline-warning" type="submit" title="Compara o banco com o host após falha ou reinício">↻ Reconciliar com o host</button></form>
+  {% endif %}
+</div>
+<p class="text-muted small">As VMs rodam no VirtualBox do computador físico, criadas por um agente autenticado a partir de uma imagem-base versionada. O Ubuntu cliente acessa o desktop por RDP. {% if transitorio %}<strong>Atualizando a cada 5 s</strong> enquanto há operação em andamento.{% endif %}</p>
+
+{% if agente_erro %}<div class="alert alert-warning" role="alert">⚠ Agente do host indisponível: {{ agente_erro }}. Estados abaixo são os últimos registrados no banco.</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Capacidade reservada (política do console)</div>
+    <div>{{ reservado.memoria_mb }} / {{ limites.memoria_mb }} MB · {{ reservado.cpus }} / {{ limites.cpus }} vCPU</div>
+    <div>{{ reservado.instancias }} / {{ limites.instancias }} instâncias ligadas ou em criação</div>
+    <div class="small text-muted">recursos <em>atribuídos</em>; desligar libera CPU/RAM, só excluir libera o disco</div>
+  </div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Host físico (medido pelo agente)</div>
+    {% if inv %}
+      <div>{{ inv.host.ram_disponivel_mb }} MB livres de {{ inv.host.ram_total_mb }} MB · {{ inv.host.cpus }} CPUs</div>
+      <div>disco livre {{ inv.host.disco_livre_gb }} GB · carga {{ inv.host.carga_1min }}</div>
+      <div class="small text-muted">VirtualBox {{ inv.host.virtualbox }} · medido em {{ inv.host.medido_em }}</div>
+    {% else %}<div class="text-muted">sem medição</div>{% endif %}
+  </div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Sua cota</div>
+    <div class="fs-5">{{ em_uso }} / {{ cota }} instância(s)</div>
+    <div class="small text-muted">conta instâncias não excluídas</div>
+  </div></div></div>
+</div>
+
+{% if pode_pedir %}
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h6">Solicitar desktop</h2>
+  <form method="post" action="{% url 'lab_solicitar' %}" class="row g-2 align-items-end"
+        onsubmit="this.querySelector('button').disabled=true;">
+    {% csrf_token %}<input type="hidden" name="operacao" value="{{ operacao }}">
+    <div class="col-md-5"><label class="form-label" for="img">Imagem</label>
+      <select id="img" name="imagem" class="form-select">{% for i in imagens %}<option value="{{ i.pk }}">{{ i.nome }} @ {{ i.snapshot }} — {{ i.descricao }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label" for="perf">Perfil</label>
+      <select id="perf" name="perfil" class="form-select">{% for p in perfis %}<option value="{{ p.pk }}">{{ p }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><button class="btn btn-success w-100" type="submit">Solicitar instância</button></div>
+    <div class="col-12 form-text">A capacidade é reservada antes da criação. Sem capacidade ou com a cota cheia, o pedido é recusado com o motivo. Enviar o mesmo formulário duas vezes não cria duas VMs.</div>
+  </form>
+</div></div>
+{% else %}
+<div class="alert alert-secondary">🔒 Seu perfil ({{ perfil }}) pode consultar o laboratório, mas não solicitar instâncias.</div>
+{% endif %}
+
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h6">{% if eh_admin %}Instâncias (todas){% else %}Minhas instâncias{% endif %}</h2>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Instância</th><th>Dono</th><th>Perfil</th><th>Estado</th><th>Acesso</th><th>Ações</th></tr></thead>
+    <tbody>
+    {% for i in instancias %}
+      <tr>
+        <td><strong>{{ i.nome }}</strong>
+          <div class="small text-muted">{{ i.imagem.nome }}@{{ i.imagem.snapshot }}{% if i.uuid %} · UUID {{ i.uuid|slice:":8" }}…{% endif %}</div>
+          {% if i.mac %}<div class="small text-muted">MAC {{ i.mac }} · hostname {{ i.hostname }}</div>{% endif %}</td>
+        <td>{{ i.dono.username }}</td>
+        <td class="small">{{ i.cpus }} vCPU / {{ i.memoria_mb }} MB<div class="text-muted">{% if i.host %}host: {{ i.host.estado }} · {{ i.host.cpus }} vCPU / {{ i.host.memoria_mb }} MB{% else %}host: —{% endif %}</div></td>
+        <td>
+          {% if i.estado == "disponível" %}<span class="badge text-bg-success">● disponível</span>
+          {% elif i.estado == "falha" %}<span class="badge text-bg-danger">✖ falha</span>
+          {% elif i.estado == "desligada" %}<span class="badge text-bg-secondary">○ desligada</span>
+          {% else %}<span class="badge text-bg-info">⏳ {{ i.estado }}</span>{% endif %}
+          <div class="small text-muted">{{ i.detalhe }}</div>
+          {% if i.segundos_ate_pronta %}<div class="small text-muted">pronta em {{ i.segundos_ate_pronta }} s</div>{% endif %}
+        </td>
+        <td class="small">
+          {% if i.estado == "disponível" and i.ip %}
+            RDP <code>{{ i.ip }}:3389</code><br>usuário <code>aluno</code>
+            <div class="text-muted">no Ubuntu: <code>xfreerdp /v:{{ i.ip }} /u:aluno</code></div>
+          {% else %}—{% endif %}
+        </td>
+        <td class="text-nowrap">
+          {% if i.estado == "disponível" or i.estado == "iniciando" %}
+            <form method="post" action="{% url 'lab_acao' i.pk 'desligar' %}" class="d-inline" onsubmit="return confirm('Desligar {{ i.nome }}? A sessão RDP aberta será encerrada; os arquivos ficam no disco da instância.');">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Desligar</button></form>
+          {% endif %}
+          {% if i.estado == "desligando" %}
+            <form method="post" action="{% url 'lab_acao' i.pk 'forcar' %}" class="d-inline" onsubmit="return confirm('Forçar o desligamento de {{ i.nome }}? Dados não salvos no desktop podem ser perdidos.');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Forçar</button></form>
+          {% endif %}
+          {% if i.estado == "desligada" or i.estado == "falha" %}
+            <form method="post" action="{% url 'lab_acao' i.pk 'iniciar' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Iniciar</button></form>
+          {% endif %}
+          {% if i.estado == "disponível" or i.estado == "desligada" or i.estado == "falha" %}
+            <form method="post" action="{% url 'lab_acao' i.pk 'excluir' %}" class="d-inline" onsubmit="return confirm('Excluir {{ i.nome }} do host? A VM e o disco (com os arquivos do usuário) serão removidos. A imagem-base e as VMs existentes não são afetadas.');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">{% if i.estado == "falha" %}Limpar{% else %}Excluir{% endif %}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="text-muted">Nenhuma instância.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div></div>
+
+<div class="small text-muted">Persistência: o desktop é <strong>persistente enquanto a instância existir</strong> — desligar mantém os arquivos; excluir remove a VM e o disco. Novas versões da base valem só para instâncias futuras.</div>
+{% endblock %}

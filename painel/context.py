@@ -10,6 +10,7 @@ MENU = [
     ("ssh", "Acesso SSH"),
     ("dns", "DNS"),
     ("dhcp", "DHCP"),
+    ("lab", "Laboratório virtual"),
     ("logs", "Logs técnicos"),
 ]
 

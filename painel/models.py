@@ -132,3 +132,65 @@ class DhcpVersao(models.Model):
 
     class Meta:
         ordering = ["-criada_em", "-pk"]
+
+
+class LabPerfil(models.Model):
+    """Perfil de recursos admitido no laboratório virtual."""
+    nome = models.CharField(max_length=40, unique=True)
+    cpus = models.PositiveIntegerField()
+    memoria_mb = models.PositiveIntegerField()
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["memoria_mb"]
+
+    def __str__(self):
+        return f"{self.nome} ({self.cpus} vCPU / {self.memoria_mb // 1024} GiB)"
+
+
+class LabImagem(models.Model):
+    """Imagem-base versionada (VM desligada + snapshot no host)."""
+    nome = models.CharField(max_length=60, unique=True)      # nome da VM base no VirtualBox
+    snapshot = models.CharField(max_length=40)
+    descricao = models.CharField(max_length=200)
+    ativa = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.nome} @ {self.snapshot}"
+
+
+class LabInstancia(models.Model):
+    """Instância criada a partir de uma imagem. Os estados seguem o ciclo do enunciado."""
+    ESTADOS = [(e, e) for e in ("solicitada", "em criação", "iniciando", "disponível", "desligando",
+                                "desligada", "falha", "em exclusão", "excluída")]
+    RESERVAM = ("solicitada", "em criação", "iniciando", "disponível", "desligando")
+    operacao = models.CharField(max_length=36, unique=True)          # idempotência do pedido
+    dono = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="instancias")
+    nome = models.CharField(max_length=60, unique=True)
+    imagem = models.ForeignKey(LabImagem, on_delete=models.PROTECT)
+    perfil = models.ForeignKey(LabPerfil, on_delete=models.PROTECT)
+    cpus = models.PositiveIntegerField()
+    memoria_mb = models.PositiveIntegerField()
+    estado = models.CharField(max_length=20, choices=ESTADOS, default="solicitada")
+    uuid = models.CharField(max_length=40, blank=True)
+    mac = models.CharField(max_length=17, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    detalhe = models.CharField(max_length=300, blank=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+    atualizada_em = models.DateTimeField(auto_now=True)
+    pronta_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-criada_em"]
+
+    @property
+    def reserva_ativa(self):
+        return self.estado in self.RESERVAM
+
+    @property
+    def hostname(self):
+        return "lab-" + self.mac.replace(":", "")[-6:] if self.mac else ""
+
+    @property
+    def segundos_ate_pronta(self):
+        return int((self.pronta_em - self.criada_em).total_seconds()) if self.pronta_em else None

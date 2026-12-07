@@ -176,3 +176,13 @@ CONSOLE_DNS_DIR = os.environ.get("CONSOLE_DNS_DIR", "/var/lib/bind/console")
 # --- DHCP (Kea DHCPv4) ---
 CONSOLE_DHCP_INTERFACE = os.environ.get("CONSOLE_DHCP_INTERFACE", "enp0s8")
 CONSOLE_DHCP_STAGE = "/var/lib/console-dhcp/kea-dhcp4.conf"
+
+# --- Laboratório virtual (agente no host físico) ---
+# Do Debian, o host é alcançado pela NAT do VirtualBox em 10.0.2.2.
+CONSOLE_VDI_AGENTE = os.environ.get("CONSOLE_VDI_AGENTE", "http://10.0.2.2:8765")
+CONSOLE_VDI_TOKEN = os.environ.get("CONSOLE_VDI_TOKEN", "")
+CONSOLE_VDI_LIMITE_MB = int(os.environ.get("CONSOLE_VDI_LIMITE_MB", "5120"))     # host 15 GiB: Debian 2 + Ubuntu 3 + margem
+CONSOLE_VDI_LIMITE_CPUS = int(os.environ.get("CONSOLE_VDI_LIMITE_CPUS", "3"))
+CONSOLE_VDI_LIMITE_INSTANCIAS = int(os.environ.get("CONSOLE_VDI_LIMITE_INSTANCIAS", "2"))
+CONSOLE_VDI_COTA = 1          # instâncias por operador
+CONSOLE_VDI_COTA_ADMIN = 2
