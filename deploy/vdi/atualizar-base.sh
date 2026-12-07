@@ -8,6 +8,8 @@ grep -q -- '--no-block' /usr/local/sbin/lab-primeiro-boot && echo "primeiro boot
 systemctl kill lab-primeiro-boot.service 2>/dev/null || true
 rm -f /var/lib/lab-identidade
 truncate -s 0 /etc/machine-id
+echo 'aluno:lab2026' | chpasswd
+apt-get install -y -q xorgxrdp >/dev/null 2>&1 || true
 rm -f /home/*/.bash_history /root/.bash_history
 echo "BASE-LINUX v2 preparada em $(date -Is)" > /etc/lab-versao
 echo "Desligando em 5 s..."; sleep 5

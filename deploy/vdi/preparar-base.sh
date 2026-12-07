@@ -11,13 +11,13 @@ VERSAO=BASE-LINUX-v2
 echo "== 1. Desktop leve (XFCE) e servidor RDP (xrdp)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q xrdp xfce4 xfce4-terminal dbus-x11 >/dev/null
+apt-get install -y -q xrdp xorgxrdp xfce4 xfce4-terminal dbus-x11 >/dev/null
 adduser xrdp ssl-cert >/dev/null 2>&1 || true
 systemctl enable xrdp >/dev/null
 
 echo "== 2. Usuário do laboratório (aluno) com sessão XFCE"
 id aluno >/dev/null 2>&1 || useradd -m -s /bin/bash aluno
-echo 'aluno:Lab@2026' | chpasswd
+echo 'aluno:lab2026' | chpasswd
 echo xfce4-session > /etc/skel/.xsession
 install -m 644 -o aluno -g aluno /etc/skel/.xsession /home/aluno/.xsession
 
