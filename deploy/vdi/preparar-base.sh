@@ -17,7 +17,7 @@ systemctl enable xrdp >/dev/null
 
 echo "== 2. Usuário do laboratório (aluno) com sessão XFCE"
 id aluno >/dev/null 2>&1 || useradd -m -s /bin/bash aluno
-echo 'aluno:aluno2026' | chpasswd
+echo 'aluno:Ifce2026Vdi' | chpasswd
 echo xfce4-session > /etc/skel/.xsession
 install -m 644 -o aluno -g aluno /etc/skel/.xsession /home/aluno/.xsession
 
