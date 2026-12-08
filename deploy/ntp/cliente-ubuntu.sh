@@ -1,19 +1,13 @@
 #!/bin/bash
-# Configura o Ubuntu (cliente) para usar o servidor de tempo do Debian. Rodar no Ubuntu:
+# Configura o Ubuntu (cliente) para pegar a hora só do servidor da empresa (Debian). Rodar no Ubuntu:
 #   sudo bash cliente-ubuntu.sh
+# O chrony.conf do Ubuntu do laboratório não tem "sourcedir", então a fonte vai no próprio arquivo.
+# Para desfazer: remover a linha "server 192.168.100.10" e tirar o "#" das linhas "pool".
 set -euo pipefail
 SERVIDOR=192.168.100.10
-if command -v chronyd >/dev/null; then
-  install -d /etc/chrony/sources.d
-  echo "server $SERVIDOR iburst" > /etc/chrony/sources.d/console-n2.sources
-  chronyc reload sources >/dev/null
-  sleep 8
-  chronyc -n sources
-  chronyc tracking | grep -E "Reference|Stratum|System time"
-else
-  install -d /etc/systemd/timesyncd.conf.d
-  printf '[Time]\nNTP=%s\n' "$SERVIDOR" > /etc/systemd/timesyncd.conf.d/console-n2.conf
-  systemctl restart systemd-timesyncd
-  sleep 5
-  timedatectl timesync-status
-fi
+CONF=/etc/chrony/chrony.conf
+sed -i 's/^pool /#pool /' "$CONF"
+grep -q "^server $SERVIDOR" "$CONF" || echo "server $SERVIDOR iburst" >> "$CONF"
+systemctl restart chrony
+sleep 15
+chronyc -n sources
