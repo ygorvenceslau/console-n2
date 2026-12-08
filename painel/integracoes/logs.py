@@ -20,6 +20,7 @@ FONTES = {
     "ssh": {"nome": "OpenSSH · SSH", "journal": ["-u", "ssh"]},
     "named": {"nome": "BIND · DNS", "journal": ["-u", "named"]},
     "kea": {"nome": "Kea · DHCP", "journal": ["-u", "kea-dhcp4-server"]},
+    "chrony": {"nome": "chrony · NTP", "journal": ["-u", "chrony"]},
 }
 LINHAS = [20, 50, 100, 200]
 PERIODOS = {

@@ -194,3 +194,24 @@ class LabInstancia(models.Model):
     @property
     def segundos_ate_pronta(self):
         return int((self.pronta_em - self.criada_em).total_seconds()) if self.pronta_em else None
+
+
+class NtpTeste(models.Model):
+    """Resultado de um experimento de carga contra o servidor NTP (para comparação)."""
+    executado_em = models.DateTimeField(auto_now_add=True)
+    autor = models.CharField(max_length=150)
+    consultas = models.PositiveIntegerField()
+    concorrencia = models.PositiveIntegerField()
+    respondidas = models.PositiveIntegerField()
+    perdidas = models.PositiveIntegerField()
+    p50_ms = models.FloatField(null=True)
+    p95_ms = models.FloatField(null=True)
+    max_ms = models.FloatField(null=True)
+    offset_medio_ms = models.FloatField(null=True)
+    duracao_s = models.FloatField()
+    vazao_qps = models.FloatField()
+    estrato = models.PositiveIntegerField(null=True)
+    observacao = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["-executado_em"]

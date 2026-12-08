@@ -1,0 +1,105 @@
+{% extends "painel/base.html" %}
+{% block titulo %}Tempo (NTP){% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">Tempo · chrony (NTP)</h1>
+  <span class="badge text-bg-info">serviço exclusivo</span>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'ntp' %}">⟳ Atualizar</a>
+</div>
+<p class="text-muted small">O Debian sincroniza o próprio relógio e serve a hora à rede 192.168.100.0/24 (porta 123/UDP, só na interface interna). O DHCP anuncia este servidor aos clientes (opção 42). Sem fontes externas, ele continua servindo como estrato 10 a partir do relógio local, para a rede não ficar sem referência.</p>
+
+{% if erro %}<div class="alert alert-danger">✖ {{ erro }}</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Serviço (chrony)</div>
+    {% if estado.estado == "ativo" %}<span class="badge text-bg-success">● Ativo</span>
+    {% elif estado.estado == "inativo" %}<span class="badge text-bg-secondary">○ Inativo</span>
+    {% elif estado.estado == "falha" %}<span class="badge text-bg-danger">✖ Falha</span>
+    {% else %}<span class="badge text-bg-warning">? Desconhecido</span>{% endif %}
+    <div class="small text-muted">{{ estado.detalhe }}</div>
+  </div></div></div>
+  {% if tracking %}
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Referência · estrato</div>
+    <div>{{ tracking.referencia }} · <strong>{{ tracking.estrato }}</strong></div>
+    <div class="small text-muted">{% if tracking.estrato >= 10 %}relógio local (sem fonte externa){% else %}sincronizado com fonte externa{% endif %}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Desvio do relógio do sistema</div>
+    <div class="fs-5">{{ tracking.desvio_sistema_ms }} ms</div>
+    <div class="small text-muted">último ajuste {{ tracking.ultimo_offset_ms }} ms · RMS {{ tracking.rms_offset_ms }} ms</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Atraso · dispersão até a raiz</div>
+    <div>{{ tracking.atraso_raiz_ms }} ms · {{ tracking.dispersao_raiz_ms }} ms</div>
+    <div class="small text-muted">frequência {{ tracking.frequencia_ppm }} ppm · {{ tracking.salto }}</div>
+  </div></div></div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Fontes de tempo do servidor</h2>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Fonte</th><th>Tipo</th><th>Estrato</th><th>Situação</th><th>Deslocamento</th><th>Última</th></tr></thead>
+        <tbody>
+        {% for f in fontes %}
+          <tr><td><code class="small">{{ f.nome }}</code></td><td class="small">{{ f.modo }}</td><td>{{ f.estrato }}</td>
+            <td>{% if f.selecionada %}<span class="badge text-bg-success">★ selecionada</span>{% else %}<span class="badge text-bg-secondary">{{ f.estado }}</span>{% endif %}</td>
+            <td class="small">{{ f.offset_ms|default:"—" }} ms</td><td class="small">{{ f.ultima_s }} s</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">Nenhuma fonte alcançável (a VM pode estar sem internet). O servidor segue no relógio local.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Clientes atendidos (chronyc clients)</h2>
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Cliente</th><th>Consultas NTP</th><th>Descartadas</th><th>Última há</th></tr></thead>
+        <tbody>
+        {% for c in clientes %}
+          <tr><td>{{ c.ip }}</td><td>{{ c.pacotes }}</td><td>{{ c.descartados }}</td><td class="small">{{ c.ultimo_s }} s</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Nenhum cliente consultou ainda.</td></tr>{% endfor %}
+        </tbody></table>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Logs recentes (journal do chrony)</h2>
+      {% if logs_erro %}<div class="alert alert-warning small mb-0">{{ logs_erro }}</div>{% else %}
+      <pre class="small bg-body-tertiary p-2 mb-0" style="max-height:16rem;overflow:auto">{% for l in logs %}{{ l }}
+{% empty %}(sem linhas){% endfor %}</pre>{% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Experimento: carga de consultas NTP</h2>
+      <p class="small text-muted">O console envia consultas NTP reais (modo cliente) ao servidor {{ servidor_ip }} em paralelo e mede atraso (ida e volta), perdas e vazão. Repita com concorrências diferentes para comparar.</p>
+      {% if pode_testar %}
+      <form method="post" action="{% url 'ntp_teste' %}" class="row g-2">{% csrf_token %}
+        <div class="col-6"><label class="form-label small">Consultas (até {{ limites.0 }})</label>
+          <input class="form-control form-control-sm" type="number" name="consultas" value="200" min="1" max="{{ limites.0 }}"></div>
+        <div class="col-6"><label class="form-label small">Concorrência (até {{ limites.1 }})</label>
+          <input class="form-control form-control-sm" type="number" name="concorrencia" value="10" min="1" max="{{ limites.1 }}"></div>
+        <div class="col-12"><input class="form-control form-control-sm" name="observacao" maxlength="200" placeholder="Observação (ex.: com VM do laboratório ligada)"></div>
+        <div class="col-12"><button class="btn btn-sm btn-primary">Executar teste</button></div>
+      </form>
+      {% else %}<div class="small text-muted">Perfil leitor: apenas consulta.</div>{% endif %}
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Resultados anteriores</h2>
+      <div class="table-responsive"><table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Quando</th><th>N × conc.</th><th>Perdas</th><th>p50/p95 ms</th><th>cons./s</th></tr></thead>
+        <tbody>
+        {% for t in testes %}
+          <tr title="{{ t.observacao }}"><td>{{ t.executado_em|date:"d/m H:i" }}</td><td>{{ t.consultas }} × {{ t.concorrencia }}</td>
+            <td>{% if t.perdidas %}<span class="text-danger">{{ t.perdidas }}</span>{% else %}0{% endif %}</td>
+            <td>{{ t.p50_ms|default:"—" }} / {{ t.p95_ms|default:"—" }}</td><td>{{ t.vazao_qps }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Nenhum teste executado.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

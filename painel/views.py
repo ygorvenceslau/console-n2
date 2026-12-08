@@ -41,7 +41,7 @@ def api_metricas(request):
 # ---------- Etapa 4: arquivos (FTP) ----------
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
@@ -404,25 +404,66 @@ def logs(request):
 # ---------- Etapa 7: página Serviços (estado + HTTP) ----------
 from .integracoes import metricas as metricas_int
 
-PAGINAS_SERVICO = {"apache2": "#http", "vsftpd": "arquivos", "postfix": "email", "dovecot": "email", "ssh": "ssh"}
+PAGINAS_SERVICO = {"apache2": "#http", "vsftpd": "arquivos", "postfix": "email", "dovecot": "email", "ssh": "ssh",
+                   "named": "dns", "kea-dhcp4-server": "dhcp", "chrony": "ntp"}
 
 
 @perfil_requerido(*TODOS)
 def servicos(request):
+    from .integracoes import controle
     ip = settings.CONSOLE_SERVIDOR_IP
+    perfil = perfil_do_usuario(request.user)
     lista = []
-    for unidade, nome, porta in metricas_int.SERVICOS:
-        item = {"unidade": unidade, "nome": nome, "porta": porta}
+    for unidade, (nome, porta, critico) in controle.UNIDADES.items():
+        item = {"unidade": unidade, "nome": nome, "porta": porta or "UDP", "critico": critico,
+                "impacto": controle.IMPACTO[unidade]}
         item.update(metricas_int.estado_servico(unidade))
-        item["teste_porta"] = metricas_int.porta_aberta(ip, porta)
-        destino = PAGINAS_SERVICO[unidade]
-        item["link"] = destino if destino.startswith("#") else reverse(destino)
+        item["teste_porta"] = metricas_int.porta_aberta(ip, porta) if porta else None
+        destino = PAGINAS_SERVICO.get(unidade)
+        item["link"] = (destino if destino.startswith("#") else reverse(destino)) if destino else None
+        item["pode_parar"] = perfil == ADMIN
+        item["pode_reiniciar"] = perfil == ADMIN or (perfil == OPERADOR and not critico)
         lista.append(item)
     http = metricas_int.testar_http()
     operacoes.registrar(request, "HTTP", f"Teste HTTP de {http['url']}",
                         "concluída" if http["ok"] else "falha",
                         f"HTTP {http['codigo']} em {http['duracao_ms']} ms" if http["codigo"] else http.get("erro", ""))
     return render(request, "painel/servicos.html", {
-        "pagina": "servicos", "servicos": lista, "http": http,
+        "pagina": "servicos", "servicos": lista, "http": http, "resultado": request.session.pop("resultado_servico", None),
         "url_site": settings.CONSOLE_SITE_URL, "url_arquivos": settings.CONSOLE_SITE_ARQUIVOS_URL,
     })
+
+
+# ---------- Controle de serviços (iniciar / parar / reiniciar) ----------
+from . import auditoria as auditoria_mod
+from .permissoes import OPERADOR
+
+
+@require_POST
+@perfil_requerido(*ESCRITA)
+def servicos_acao(request, unidade, acao):
+    from .integracoes import controle
+    if unidade not in controle.UNIDADES or acao not in controle.ACOES:
+        auditoria_mod.registrar(request, "servicos", f"{acao[:20]} {unidade[:30]}", "recusado", "fora da lista permitida")
+        raise Http404("Serviço ou ação fora da lista permitida.")
+    perfil = perfil_do_usuario(request.user)
+    critico = controle.UNIDADES[unidade][2]
+    permitido = perfil == ADMIN or (perfil == OPERADOR and acao == "reiniciar" and not critico)
+    if not permitido:
+        auditoria_mod.registrar(request, "servicos", f"{acao} {unidade}", "recusado", "perfil sem permissão")
+        raise PermissionDenied
+    try:
+        r = controle.executar(acao, unidade)
+    except controle.ErroControle as e:
+        auditoria_mod.registrar(request, "servicos", f"{acao} {unidade}", "falha", str(e))
+        messages.error(request, f"✖ {e}")
+        return redirect("servicos")
+    resultado = "sucesso" if r["confirmado"] else ("falha" if r["codigo"] else "desconhecido")
+    det = (f"{r['antes']['detalhe']} → {r['depois']['detalhe']} em {r['duracao_s']} s"
+           + (f"; porta {'aberta' if r['teste_porta']['aberta'] else 'fechada'}" if r["teste_porta"] else ""))
+    auditoria_mod.registrar(request, "servicos", f"{acao} {unidade}", resultado, det)
+    operacoes.registrar(request, "Serviços", f"{acao.capitalize()} {unidade}",
+                        "concluída" if r["confirmado"] else "falha", det)
+    request.session["resultado_servico"] = {"ok": r["confirmado"], "texto": f"{acao.capitalize()} {unidade}: {det}",
+                                            "saida": r["saida"]}
+    return redirect("servicos")

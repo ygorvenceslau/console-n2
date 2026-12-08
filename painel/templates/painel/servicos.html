@@ -14,8 +14,14 @@
   <li class="nav-item"><a class="nav-link" href="{% url 'ssh' %}">&gt;_ SSH</a></li>
 </ul>
 
+{% if resultado %}
+<div class="alert {% if resultado.ok %}alert-success{% else %}alert-warning{% endif %}" role="status">
+  {% if resultado.ok %}✔ Confirmado no servidor:{% else %}⚠ Não confirmado — verifique o estado e os logs antes de repetir:{% endif %} {{ resultado.texto }}
+  {% if resultado.saida %}<div class="small mt-1"><code>{{ resultado.saida }}</code></div>{% endif %}
+</div>
+{% endif %}
 <div class="card mb-3"><div class="card-body">
-  <h2 class="h6">Estado dos serviços</h2>
+  <h2 class="h6">Estado dos serviços <small class="text-muted fw-normal">— iniciar/parar: administrador · reiniciar serviços não críticos: operador</small></h2>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
       <thead><tr><th>Serviço</th><th>Estado (systemd)</th><th>Porta</th><th>Teste de porta</th><th></th></tr></thead>
@@ -31,9 +37,22 @@
             <span class="small text-muted">{{ s.detalhe }}</span>
           </td>
           <td>{{ s.porta }}</td>
-          <td>{% if s.teste_porta.aberta %}✔ aberta{% else %}✖ fechada{% endif %}
-            <span class="small text-muted">({{ s.teste_porta.duracao_ms }} ms · {{ s.teste_porta.instante|slice:"11:" }})</span></td>
-          <td><a class="btn btn-sm btn-outline-primary" href="{{ s.link }}">Abrir</a></td>
+          <td>{% if s.teste_porta %}{% if s.teste_porta.aberta %}✔ aberta{% else %}✖ fechada{% endif %}
+            <span class="small text-muted">({{ s.teste_porta.duracao_ms }} ms · {{ s.teste_porta.instante|slice:"11:" }})</span>{% else %}<span class="small text-muted">só UDP: veja a página do serviço</span>{% endif %}</td>
+          <td class="text-nowrap">
+            {% if s.link %}<a class="btn btn-sm btn-outline-primary" href="{{ s.link }}">Abrir</a>{% endif %}
+            {% if s.pode_parar and s.estado != "ativo" %}
+              <form method="post" action="{% url 'servicos_acao' s.unidade 'iniciar' %}" class="d-inline" onsubmit="this.querySelector('button').disabled=true;">{% csrf_token %}<button class="btn btn-sm btn-success">▶ Iniciar</button></form>
+            {% endif %}
+            {% if s.pode_reiniciar and s.estado == "ativo" %}
+              <form method="post" action="{% url 'servicos_acao' s.unidade 'reiniciar' %}" class="d-inline"
+                    onsubmit="if(!confirm('Reiniciar {{ s.nome }} ({{ s.unidade }}) no servidor {{ servidor_ip }}? Durante alguns segundos {{ s.impacto }}.'))return false;this.querySelector('button').disabled=true;">{% csrf_token %}<button class="btn btn-sm btn-outline-warning">⟳ Reiniciar</button></form>
+            {% endif %}
+            {% if s.pode_parar and s.estado == "ativo" %}
+              <form method="post" action="{% url 'servicos_acao' s.unidade 'parar' %}" class="d-inline"
+                    onsubmit="if(!confirm('PARAR {{ s.nome }} ({{ s.unidade }}) no servidor {{ servidor_ip }}? Enquanto estiver parado, {{ s.impacto }}.'))return false;this.querySelector('button').disabled=true;">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">■ Parar</button></form>
+            {% endif %}
+          </td>
         </tr>
       {% endfor %}
       </tbody>

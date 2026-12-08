@@ -1,0 +1,9 @@
+#!/bin/bash
+# Consultas somente leitura ao chrony (o socket de comando exige root). Sem argumentos livres.
+set -euo pipefail
+case "${1:-}" in
+  tracking) /usr/bin/chronyc -n -c tracking ;;
+  sources)  /usr/bin/chronyc -n -c sources ;;
+  clients)  /usr/bin/chronyc -n -c clients ;;
+  *) echo "uso: console-ntp tracking | sources | clients" >&2; exit 2 ;;
+esac

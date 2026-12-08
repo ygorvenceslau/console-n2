@@ -102,6 +102,7 @@ def gerar(cfg, reservas):
                 {"name": "domain-name-servers", "data": str(SERVIDOR)},
                 {"name": "domain-name", "data": "empresa.test"},
                 {"name": "domain-search", "data": "empresa.test"},
+                {"name": "ntp-servers", "data": str(SERVIDOR)},     # chrony do Debian (opção 42)
             ],
             "reservations": [
                 {"hw-address": r["mac"], "ip-address": r["ip"], **({"hostname": r["hostname"]} if r["hostname"] else {})}

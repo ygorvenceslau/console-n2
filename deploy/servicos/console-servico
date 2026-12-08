@@ -1,0 +1,12 @@
+#!/bin/bash
+# Operação predefinida do Console N2: iniciar, parar ou reiniciar um serviço da lista fechada.
+# Única ação de controle de serviços liberada no sudo para o usuário do console.
+# Também é o canal de recuperação do SSH: roda localmente no Debian, sem depender do sshd.
+set -euo pipefail
+ACAO="${1:-}"; UNIDADE="${2:-}"
+case "$ACAO" in start|stop|restart) ;; *) echo "ERRO: ação não permitida" >&2; exit 2;; esac
+case "$UNIDADE" in
+  apache2|vsftpd|postfix|dovecot|ssh|named|kea-dhcp4-server|chrony) ;;
+  *) echo "ERRO: serviço fora da lista permitida" >&2; exit 2;;
+esac
+/usr/bin/systemctl "$ACAO" "$UNIDADE"
