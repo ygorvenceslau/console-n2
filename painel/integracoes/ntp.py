@@ -12,6 +12,7 @@ from django.conf import settings
 
 HELPER = "/usr/local/sbin/console-ntp"
 EPOCA_NTP = 2208988800          # segundos entre 1900 e 1970
+PORTA_NTP = 123
 LIMITE_CONSULTAS = 2000
 LIMITE_CONCORRENCIA = 50
 
@@ -69,7 +70,7 @@ def _consulta(ip, timeout=1.0):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(timeout)
         t1 = time.time()
-        s.sendto(pacote, (ip, 123))
+        s.sendto(pacote, (ip, PORTA_NTP))
         dados, _ = s.recvfrom(256)
         t4 = time.time()
     if len(dados) < 48:

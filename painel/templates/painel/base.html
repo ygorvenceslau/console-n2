@@ -15,9 +15,10 @@
       <a href="{% url nome %}" class="{% if pagina == nome %}ativo{% endif %}"
          {% if pagina == nome %}aria-current="page"{% endif %}>{{ rotulo }}</a>
     {% endfor %}
-    <div class="sep">Previsto</div>
-    <span class="desativado">Auditoria (Parte 2)</span>
-    <span class="desativado">Novos serviços (Parte 2)</span>
+    {% if perfil == "administrador" %}
+    <div class="sep">Administração</div>
+    <a href="/admin/painel/auditoria/">Auditoria</a>
+    {% endif %}
   </nav>
 
   <div class="conteudo">

@@ -1,12 +1,38 @@
-# Console Integrado de Serviços — N2 (Parte 1)
+# Console Integrado de Serviços — N2 (Projeto Final)
 
 IFCE · Engenharia de Software · Redes de Computadores II · Prof. Matias
 
-**Aluno:** Ygor Venceslau
+**Aluno:** Ygor Venceslau · **Versão avaliada:** tag `entrega-final-n2` (o hash do commit está na seção [Versão](#versão))
 
-Console web que centraliza a operação dos serviços configurados na N1 (Apache, vsftpd,
-Postfix, Dovecot e OpenSSH). Todas as operações usam os **protocolos reais**
-(HTTP, FTP, SMTP, IMAP e SSH) a partir do backend, e os dados exibidos vêm do Debian.
+Console web que centraliza a operação dos serviços de rede de uma pequena empresa fictícia
+(`empresa.test`) — aplicável a um laboratório como o do Campus Acopiara: serviços da N1
+(Apache, vsftpd, Postfix, Dovecot, OpenSSH), **DNS interno (BIND 9)**, **DHCP (Kea DHCPv4)**,
+**laboratório virtual sob demanda (VMs VirtualBox com acesso RDP)** e o serviço exclusivo
+**servidor de tempo (chrony/NTP)**, com **auditoria persistente** e controle de
+**iniciar / parar / reiniciar** serviços. Todas as operações usam os protocolos e ferramentas
+reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chronyc`, NTP).
+
+---
+
+## Situação da entrega
+
+| Item do enunciado | Situação | Onde |
+|---|:-:|---|
+| Funcionalidades da Parte 1 (HTTP, FTP, e-mail, SSH, logs, métricas) | ✅ preservadas | Parte 1, abaixo |
+| Iniciar / parar / reiniciar serviços com confirmação e permissão | ✅ | `painel/integracoes/controle.py`, `deploy/servicos/` |
+| Auditoria persistente (login, falhas, alterações, recusas) | ✅ | `painel/auditoria.py`, `/admin/` → Auditoria |
+| DNS interno gerenciado (registros, versões, restauração) | ✅ | `painel/integracoes/dns.py`, `deploy/dns/` |
+| DHCP gerenciado (concessões, reservas, parâmetros, restauração) | ✅ | `painel/integracoes/dhcp.py`, `deploy/dhcp/` |
+| Laboratório virtual sob demanda (perfil, cota, capacidade, progresso, RDP) | ✅ | `painel/lab_servico.py`, `deploy/vdi/` |
+| Serviço exclusivo: servidor de tempo (chrony) + experimento | ✅ | `painel/integracoes/ntp.py`, `deploy/ntp/` |
+| Testes automatizados (autorização, validação, adaptadores) | ✅ parcial | `painel/tests.py` (9 testes) |
+| Decisões arquiteturais (ADR) | ✅ | [`docs/adr/`](docs/adr/) |
+| Roteiro da apresentação (10 min) | ✅ | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) |
+| Evidências do projeto final | ✅ parcial | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
+| HTTPS no console | ✖ limitação | ver [Limitações](#limitações) |
+| Formulários de configuração dos serviços da N1 | ✖ limitação | ver [Limitações](#limitações) |
+| Agente de recuperação de acesso SSH | ✖ limitação | ver [Limitações](#limitações) |
+| Documentação completa da seção 9 (casos de uso, contrato de API detalhado) | ◐ parcial | este README + ADRs |
 
 ---
 
@@ -14,19 +40,50 @@ Postfix, Dovecot e OpenSSH). Todas as operações usam os **protocolos reais**
 
 | Item | Valor |
 |---|---|
-| Servidor | Debian 13.6 — `192.168.100.10` (rede interna `lab`) |
-| Cliente | Ubuntu — `192.168.100.20` (navegador) |
-| Linguagem | Python 3.13.5 |
-| Framework | Django 6.1.3 |
-| Banco | SQLite (usuários, contas autorizadas e estado do hostname) |
-| Integração | `ftplib`, `smtplib`, `imaplib` (biblioteca padrão), `paramiko` 5.1.0 (SSH) |
-| Métricas | `psutil` 7.2.2 e `systemctl show` |
-| Interface | Templates Django + Bootstrap 5.3.3 + Chart.js 4.4.4 (**servidos localmente**, sem CDN) |
-| Configuração | `python-dotenv` 1.2.4 (segredos no `.env`, fora do Git) |
+| Host físico | Fedora 44 · 12 CPUs · 15 GB RAM · VirtualBox 7.2.22 |
+| Servidor | VM **Debian1** — Debian 13.6 · 2 GB RAM · `enp0s8` = `192.168.100.10/24` (rede interna `lab1`) · `enp0s3` NAT (internet, `10.0.2.15`) |
+| Cliente | VM **UbuntuClient** — Ubuntu 26.04 · `enp0s3` na rede `lab1`, **DHCP com reserva** `192.168.100.20` (MAC `08:00:27:8a:d9:12`) |
+| Instâncias do laboratório | clones ligados de **BASE-LINUX-v1** (snapshot atual `v2`): Ubuntu + XFCE + xrdp, rede `lab1`, IP por DHCP (faixa dinâmica) |
+| Acesso ao console a partir do host | encaminhamento NAT `127.0.0.1:8000 → Debian:8000` e `127.0.0.1:2222 → Debian:22` |
+| Agente do laboratório | no Fedora, `127.0.0.1:8765` (o Debian o alcança por `10.0.2.2:8765` pela NAT) |
+| Linguagem / framework | Python 3.13.5 · Django 6.1.3 · SQLite |
+| Serviços novos | BIND 9.20 · Kea DHCPv4 · chrony 4.6.1 · xrdp |
+| Interface | Templates Django + Bootstrap 5.3.3 + Chart.js 4.4.4 (servidos localmente) |
 
-**Por que Django?** Ele já traz autenticação, sessão, grupos, proteção CSRF, escape de HTML
-e ORM num único projeto. Isso reduz o número de componentes e permite concentrar o trabalho
-nas integrações e nas regras de permissão, como sugere a seção 6 do enunciado.
+**O que mudou desde a N1:** o Ubuntu deixou o IP fixo e passou a receber `192.168.100.20` por
+**reserva DHCP** (mesmo endereço, agora gerenciado); o DNS do cliente passou a ser o BIND do
+Debian (`192.168.100.10`, zona `empresa.test`); o cliente passou a sincronizar a hora com o
+Debian. Para **reverter**: no Ubuntu, voltar a conexão para IP manual `192.168.100.20/24`
+com DNS `192.168.100.10` (o endereço é o mesmo, então os serviços da N1 não mudam).
+
+### Topologia
+
+```mermaid
+flowchart LR
+  subgraph H["Host Fedora 44 (VirtualBox)"]
+    AG["Agente do laboratório<br/>HTTP 127.0.0.1:8765<br/>HMAC-SHA256"]
+    VB["VBoxManage"]
+    AG --> VB
+  end
+  subgraph L["Rede interna lab1 — 192.168.100.0/24"]
+    subgraph D["Debian1 192.168.100.10"]
+      C["Console N2 :8000"]
+      SV["Apache :80 · vsftpd :21 · Postfix :25<br/>Dovecot :143 · SSH :22"]
+      DNS["BIND :53 (empresa.test)"]
+      DH["Kea DHCPv4 :67/udp"]
+      NT["chrony :123/udp"]
+    end
+    U["UbuntuClient .20 (reserva)"]
+    I["Instâncias LAB-* (faixa .100–.150)<br/>RDP :3389"]
+  end
+  NET(("Internet / NTP.br"))
+  C -- "NAT 10.0.2.2:8765" --> AG
+  VB -. "cria/liga/desliga" .-> I
+  U -- "HTTP :8000 · DNS · DHCP · NTP" --> D
+  I -- "DHCP · DNS" --> D
+  U -- "RDP :3389" --> I
+  NT -- "NTP (via NAT)" --> NET
+```
 
 ---
 
@@ -34,69 +91,100 @@ nas integrações e nas regras de permissão, como sugere a seção 6 do enuncia
 
 ```mermaid
 flowchart LR
-  subgraph U["Ubuntu 192.168.100.20 — cliente"]
-    B["Navegador"]
+  B["Navegador"] -- "HTTP :8000<br/>sessão + CSRF" --> V
+  subgraph C["Console N2 (Django) — roda como vboxuser, sem root"]
+    V["Views + permissões<br/>(perfil verificado no backend)"]
+    S["Serviços de domínio<br/>dns_servico · dhcp_servico · lab_servico"]
+    A["Auditoria persistente"]
+    DB[("SQLite<br/>usuários, registros DNS, reservas DHCP,<br/>versões, instâncias, auditoria, testes NTP")]
+    I["Integrações<br/>painel/integracoes/"]
   end
-  subgraph D["Debian 13 192.168.100.10 — servidor"]
-    subgraph C["Console N2 (Django, porta 8000)"]
-      F["Frontend<br/>templates + Bootstrap + Chart.js"]
-      V["Backend<br/>views, sessão, perfis, validação"]
-      DB[("SQLite<br/>usuários, contas autorizadas,<br/>estado do hostname")]
-      I["Camada de integração<br/>painel/integracoes/"]
-    end
-    A["Apache :80"]
-    FT["vsftpd :21"]
-    PF["Postfix :25"]
-    DV["Dovecot :143"]
-    S["OpenSSH :22"]
-    SY["systemd · journal · psutil"]
-  end
-  B -- "HTTP :8000" --> F
-  F --> V
-  V --> DB
-  V --> I
-  I -- "HTTP (urllib)" --> A
-  I -- "FTP (ftplib)" --> FT
-  I -- "SMTP (smtplib)" --> PF
-  I -- "IMAP (imaplib)" --> DV
-  I -- "SSH (paramiko)" --> S
-  I -- "leitura" --> SY
+  V --> S --> I
+  V --> A --> DB
+  S --> DB
+  I -- "sudo -n script fixo" --> H["Scripts em /usr/local/sbin<br/>console-dhcp · console-servico · console-ntp · console-hostname"]
+  I -- "rndc / dig" --> BIND["BIND"]
+  I -- "HTTP + HMAC" --> AG["Agente no host"]
+  I -- "protocolos da N1" --> N1["HTTP · FTP · SMTP · IMAP · SSH"]
 ```
+
+**Fronteiras de confiança:** o navegador nunca fala com os serviços; o backend não roda como
+root e só eleva privilégio por **scripts fixos com lista fechada de argumentos**, cada um com
+uma linha própria no `sudoers`. O agente do host aceita apenas requisições assinadas
+(HMAC-SHA256 de método, caminho, instante e corpo, janela de 60 s) e só manipula VMs com
+prefixo `LAB-` criadas a partir da imagem-base cadastrada.
 
 | Camada | Onde fica | Responsabilidade |
 |---|---|---|
-| Frontend | `painel/templates/`, `painel/static/` | Telas, gráficos, validação no navegador, notificações |
-| Backend | `painel/views.py`, `painel/permissoes.py`, `painel/operacoes.py` | Sessão, perfis, autorização **no servidor**, regras e respostas |
-| Persistência | `painel/models.py` (SQLite) | Usuários, perfis, contas de correio autorizadas, hostname original |
-| Integração | `painel/integracoes/` | `metricas.py`, `ftp.py`, `correio.py`, `ssh.py`, `logs.py` |
+| Frontend | `painel/templates/`, `painel/static/` | Telas, confirmações, atualização automática |
+| Backend | `painel/views*.py`, `painel/permissoes.py` | Sessão, perfis, autorização no servidor |
+| Domínio | `painel/dns_servico.py`, `dhcp_servico.py`, `lab_servico.py` | Regras, transações, versões, admissão |
+| Persistência | `painel/models.py` + `painel/migrations/` (0001–0006) | Dados da aplicação |
+| Integração | `painel/integracoes/` | `dns`, `dhcp`, `vdi`, `controle`, `ntp`, `metricas`, `ftp`, `correio`, `ssh`, `logs` |
+| Implantação | `deploy/` | Scripts de instalação, helpers privilegiados, sudoers, configs sanitizadas |
 
-Mensagens continuam no IMAP (Maildir do Dovecot) e arquivos no armazenamento do vsftpd
-(`/srv/portal/arquivos`); o console não copia nem lê esses dados direto do disco.
+**Dados:** a aplicação guarda **a intenção** (registros DNS, reservas e parâmetros DHCP,
+instâncias pedidas) e o **histórico** (versões, auditoria, testes). As **concessões DHCP**
+são do Kea (lidas de `/var/lib/kea/kea-leases4.csv`, não copiadas), as **zonas** e o
+`kea-dhcp4.conf` são **gerados** a partir do banco e validados antes de entrar em uso.
 
----
-
-## Estrutura
-
-```
-console-n2/
-├── config/                 configurações do Django (settings, urls)
-├── painel/
-│   ├── integracoes/        camada de integração (FTP, SMTP/IMAP, SSH, métricas, logs)
-│   ├── management/         comando criar_perfis
-│   ├── templates/          telas
-│   ├── static/             CSS, JS e bibliotecas locais (Bootstrap, Chart.js)
-│   ├── models.py           ContaCorreio, EstadoHostname
-│   ├── permissoes.py       perfis e decorador perfil_requerido
-│   ├── operacoes.py        operações recentes da sessão
-│   └── views.py
-├── deploy/                 configurações do servidor (script, sudoers, sshd)
-├── .env.example            modelo de configuração, sem segredos
-└── requirements.txt
-```
+Decisões registradas em [`docs/adr/`](docs/adr/):
+[0001 comunicação remota](docs/adr/0001-comunicacao-remota.md) ·
+[0002 DNS/DHCP](docs/adr/0002-dns-dhcp.md) ·
+[0003 provisionamento de VMs](docs/adr/0003-provisionamento-vms.md) ·
+[0004 serviço exclusivo](docs/adr/0004-servico-exclusivo-chrony.md).
 
 ---
 
-## Instalação e execução (no Debian)
+## Funcionalidades
+
+### Projeto final (novas)
+
+- **Serviços — iniciar / parar / reiniciar:** confirmação com servidor, serviço e consequência; trava por serviço (não executa duas operações ao mesmo tempo); o resultado só é "confirmado" depois de conferir o estado no systemd **e** a porta; serviços críticos (SSH, DNS, DHCP) só pelo administrador.
+- **Auditoria persistente:** login, logout e falha de login; toda alteração e toda recusa (perfil sem permissão, validação) com usuário, IP, recurso, ação, resultado e correlação. Segredos mascarados. Somente leitura no `/admin/`.
+- **DNS (BIND 9):** registros A, CNAME, MX e TXT na zona `empresa.test` com reversa automática; validação com `named-checkzone`, troca atômica, `rndc reload` e conferência do serial com `dig`; histórico de versões e restauração.
+- **DHCP (Kea DHCPv4):** concessões reais lidas do Kea, reservas por MAC, faixa dinâmica e tempo de concessão; anuncia DNS, domínio e **servidor NTP** (opção 42); cada mudança é validada com `kea-dhcp4 -t` e, se o serviço não voltar, a configuração anterior é restaurada.
+- **Laboratório virtual:** perfis **Leve** (1 vCPU, 2 GB) e **Padrão** (2 vCPU, 3 GB); admissão com **cota** (operador 1, admin 2) e **capacidade** (5 GB, 3 vCPU, 2 instâncias); clone ligado com MAC e hostname únicos; progresso `solicitada → em criação → iniciando → disponível`, pronta só quando há concessão DHCP **e** a porta RDP responde; desligar, ligar, excluir e reconciliar com o inventário real do VirtualBox; repetição da mesma solicitação não cria VM duplicada.
+- **Tempo (chrony):** estado, referência, estrato, desvio, fontes, clientes atendidos, logs e **experimento de carga** com consultas NTP reais (resultados guardados para comparação).
+
+### Funcionalidades da Parte 1 (preservadas)
+
+- **Login e sessão:** mensagens de credenciais inválidas e de sessão expirada; a sessão expira após 30 min sem uso e ao fechar o navegador.
+- **Visão geral:** CPU, memória, disco e uptime; gráfico de CPU e memória e de latência HTTP com amostras reais; estado dos 5 serviços; operações recentes da sessão; notificações de sucesso, falha e perda de comunicação.
+- **Serviços / HTTP:** estado no systemd, teste de porta e teste HTTP com código, duração e instante; acesso ao site e aos arquivos publicados.
+- **Arquivos (FTP):** envio pelo formulário (o backend transfere ao vsftpd com `STOR`), progresso, listagem, download por `RETR`, link para a publicação HTTP e **comparação SHA-256** entre o arquivo enviado, o recuperado por FTP e o publicado por HTTP.
+- **E-mail:** seleção da conta autorizada, envio por SMTP, cópia em `Sent` por IMAP `APPEND`, Recebidas, leitura e resposta. Falha de envio e falha da cópia são tratadas **separadamente**; se o SMTP já aceitou, a mensagem **não é reenviada** (há um botão para tentar só a cópia).
+- **SSH:** conexão real com a conta técnica `console-ssh`, identificação do usuário e do servidor, impressão digital verificada e alteração **reversível** do hostname (o valor original fica guardado no banco).
+- **Logs técnicos:** seleção do serviço, limite de linhas (20 a 200), período, filtro por texto, destaque de linhas de erro e mascaramento de termos como `password=`.
+
+---
+
+
+---
+
+## Perfis e permissões
+
+A verificação é feita **no backend**. Ocultar um botão não é o controle: acessar a rota diretamente retorna **403** (e a recusa é auditada).
+
+| Ação | Administrador | Operador | Leitor |
+|---|:-:|:-:|:-:|
+| Consultar todas as páginas | ✔ | ✔ | ✔ |
+| Enviar arquivo, enviar e-mail | ✔ | ✔ | ✖ |
+| Alterar hostname, DNS e DHCP | ✔ | ✖ | ✖ |
+| Iniciar / parar qualquer serviço | ✔ | ✖ | ✖ |
+| Reiniciar serviço não crítico (Apache, vsftpd, Postfix, Dovecot, chrony) | ✔ | ✔ | ✖ |
+| Reiniciar serviço crítico (SSH, BIND, Kea) | ✔ | ✖ | ✖ |
+| Solicitar e operar instâncias do laboratório | ✔ (cota 2) | ✔ (cota 1, só as próprias) | ✖ |
+| Executar o experimento NTP | ✔ | ✔ | ✖ |
+| Administração (`/admin/`, auditoria) | ✔ | ✖ | ✖ |
+
+---
+
+## Instalação e execução
+
+Cada comando indica **em qual máquina** e **com qual usuário** roda. Passos 1 a 4 são a base da Parte 1; os passos 5 a 9 acrescentam os serviços do projeto final.
+
+### Debian, usuário `vboxuser`
 
 ### 1. Projeto
 
@@ -154,7 +242,7 @@ sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 As contas de correio permitidas a cada usuário são cadastradas em `/admin/` → **Contas de correio**.
 
-### 4. Executar
+### 4. Executar (Debian, `vboxuser`, `.venv` ativo)
 
 ```bash
 python manage.py runserver 0.0.0.0:8000
@@ -164,33 +252,78 @@ Acesso pelo Ubuntu: `http://192.168.100.10:8000/`
 
 ---
 
-## Perfis e permissões
+### 5. Controle de serviços (Debian, `vboxuser`)
 
-A verificação é feita **no backend** (`painel/permissoes.py`). Ocultar um botão não é o controle:
-acessar a rota diretamente retorna **403**.
+```bash
+bash deploy/servicos/instalar.sh     # helper console-servico + sudoers limitado
+```
 
-| Ação | Administrador | Operador | Leitor |
-|---|:-:|:-:|:-:|
-| Visão geral, serviços, HTTP e logs | ✔ | ✔ | ✔ |
-| Listar, baixar e verificar arquivos | ✔ | ✔ | ✔ |
-| Enviar arquivo por FTP | ✔ | ✔ | ✖ |
-| Ler e-mail das contas autorizadas | todas | autorizadas | autorizadas |
-| Enviar e responder e-mail | ✔ | ✔ | ✖ |
-| Consultar o servidor por SSH | ✔ | ✔ | ✔ |
-| Alterar e restaurar o hostname | ✔ | ✖ | ✖ |
-| Administração (`/admin/`) | ✔ | ✖ | ✖ |
+### 6. DNS e DHCP (Debian, `vboxuser`)
+
+```bash
+sudo apt-get install -y bind9 && sudo usermod -aG bind vboxuser   # sair e entrar no SSH
+bash deploy/dns/instalar.sh          # BIND, zona empresa.test, registros iniciais
+bash deploy/dhcp/instalar.sh         # Kea na enp0s8, reserva do Ubuntu, helper console-dhcp
+```
+
+No Ubuntu: Configurações → Rede → a conexão da rede interna → IPv4 **Automático (DHCP)**.
+
+### 7. Servidor de tempo (Debian, `vboxuser`; depois Ubuntu)
+
+```bash
+bash deploy/ntp/instalar.sh          # chrony servindo 192.168.100.0/24 + DHCP anunciando o NTP
+# no Ubuntu (o arquivo pode ser copiado ou os 3 comandos digitados):
+sudo bash deploy/ntp/cliente-ubuntu.sh
+```
+
+### 8. Laboratório virtual (Fedora, seu usuário, sem sudo)
+
+```bash
+git clone https://github.com/ygorvenceslau/console-n2.git ~/console-n2-agente
+bash ~/console-n2-agente/deploy/vdi/agente/instalar-agente.sh   # serviço systemd do usuário + token no .env do Debian
+```
+
+Imagem-base: clonar o Ubuntu como **BASE-LINUX-v1**, ligar com placa NAT e, dentro dela,
+rodar `deploy/vdi/preparar-base.sh` (instala XFCE + xrdp, cria o usuário `aluno`, prepara a
+identidade no primeiro boot e desliga). Depois, no Fedora, tirar o snapshot `v2` e no Debian:
+`python manage.py lab_catalogo`. A senha do usuário `aluno` das instâncias é definida no script
+(valor de laboratório, fictício).
+
+### 9. Testes automatizados (Debian, `vboxuser`, `.venv` ativo)
+
+```bash
+python manage.py test painel
+```
+
+Cobrem autorização do controle de serviços (admin/operador/leitor, serviço crítico, lista
+fechada, GET recusado), leitura do `chronyc`, limites e cálculo do experimento NTP contra um
+servidor NTP local de teste. Usam *mocks*: **não substituem** a demonstração real.
 
 ---
 
-## Funcionalidades
+## Serviço exclusivo — servidor de tempo (chrony)
 
-- **Login e sessão:** mensagens de credenciais inválidas e de sessão expirada; a sessão expira após 30 min sem uso e ao fechar o navegador.
-- **Visão geral:** CPU, memória, disco e uptime; gráfico de CPU e memória e de latência HTTP com amostras reais; estado dos 5 serviços; operações recentes da sessão; notificações de sucesso, falha e perda de comunicação.
-- **Serviços / HTTP:** estado no systemd, teste de porta e teste HTTP com código, duração e instante; acesso ao site e aos arquivos publicados.
-- **Arquivos (FTP):** envio pelo formulário (o backend transfere ao vsftpd com `STOR`), progresso, listagem, download por `RETR`, link para a publicação HTTP e **comparação SHA-256** entre o arquivo enviado, o recuperado por FTP e o publicado por HTTP.
-- **E-mail:** seleção da conta autorizada, envio por SMTP, cópia em `Sent` por IMAP `APPEND`, Recebidas, leitura e resposta. Falha de envio e falha da cópia são tratadas **separadamente**; se o SMTP já aceitou, a mensagem **não é reenviada** (há um botão para tentar só a cópia).
-- **SSH:** conexão real com a conta técnica `console-ssh`, identificação do usuário e do servidor, impressão digital verificada e alteração **reversível** do hostname (o valor original fica guardado no banco).
-- **Logs técnicos:** seleção do serviço, limite de linhas (20 a 200), período, filtro por texto, destaque de linhas de erro e mascaramento de termos como `password=`.
+**Utilidade empresarial:** relógios sincronizados são pré-requisito para logs comparáveis entre
+máquinas (investigação de incidentes, auditoria), validade de certificados e tickets, e
+agendamentos. Uma fonte interna evita que cada máquina dependa da internet e mantém a rede
+coerente mesmo se o link cair.
+
+**Como funciona:** o Debian sincroniza com o NTP.br pela NAT e serve a hora **só** na interface
+interna (`bindaddress 192.168.100.10`, `allow 192.168.100.0/24`). Sem fonte externa, continua
+servindo como **estrato 10** (`local stratum 10 orphan`). O DHCP anuncia o servidor (opção 42)
+e o Ubuntu usa apenas o Debian como fonte.
+
+**Experimento (08/12/2026):** consultas NTP reais em paralelo do console para o servidor:
+
+| Consultas × concorrência | Perdas | p50 | p95 | Vazão |
+|---|:-:|:-:|:-:|:-:|
+| 200 × 10 | 0 | 0,036 ms | 0,41 ms | 30 949 consultas/s |
+| 2000 × 50 | 0 | 0,069 ms | 1,14 ms | 32 052 consultas/s |
+
+Com 10× mais consultas e 5× mais concorrência não houve perdas; o p95 subiu de 0,4 para 1,1 ms
+e a vazão ficou estável — o servidor não saturou. O cliente Ubuntu ficou com desvio de
+**22 µs** em relação ao Debian (estrato 3). *Limitação:* o teste parte do próprio Debian, então
+mede o servidor, não a rede.
 
 ---
 
@@ -205,7 +338,9 @@ acessar a rota diretamente retorna **403**.
 | Memória | usada = total − **disponível** (também exibe o disponível) |
 | Disco | sistemas de arquivos de `/` e `/srv/portal/arquivos` |
 | Latência HTTP | medida **no backend (Debian)**; a comparação com o cliente usa `curl` no Ubuntu |
-| Histórico | gráficos e operações mantidos só durante a sessão (persistência fica para a Parte 2) |
+| Histórico | gráficos e operações recentes ficam na sessão; alterações, recusas e logins ficam na **auditoria persistente** (banco) |
+
+---
 
 ---
 
@@ -225,16 +360,40 @@ acessar a rota diretamente retorna **403**.
 - Os protocolos legados da N1 continuam sem TLS e **restritos à rede interna isolada**.
 
 ---
+- Elevação de privilégio só por scripts fixos em `/usr/local/sbin` (`console-hostname`, `console-dhcp`, `console-servico`, `console-ntp`), cada um com lista fechada de ações e uma linha própria no `sudoers` (`NOPASSWD` apenas para aquele caminho).
+- O agente do host só aceita requisições assinadas com o segredo do `.env` (nunca enviado ao navegador) e só opera VMs `LAB-*`.
 
-## Parte 2 (previsto)
+---
 
-Auditoria persistente, controles de iniciar/parar/reiniciar serviços, edição de configurações,
-administração ampliada de usuários, HTTPS no console e novos serviços empresariais.
+## Versão
+
+| Item | Valor |
+|---|---|
+| Repositório | https://github.com/ygorvenceslau/console-n2 |
+| Tag de avaliação | `entrega-final-n2` |
+| Commit | ver `git rev-list -n1 entrega-final-n2` (informado também na entrega) |
+
+**Atualizar no Debian:** `git pull` → `pip install -r requirements.txt` → `python manage.py migrate` → reiniciar o console.
+**Backup:** copiar `db.sqlite3` e `.env` antes de atualizar.
+**Voltar a uma versão anterior:** `git checkout <tag>` e restaurar a cópia do `db.sqlite3` daquela versão (as migrações 0003–0006 só **acrescentam** tabelas; a versão da Parte 1 funciona com o banco novo, mas o banco antigo não tem as tabelas novas).
+
+---
+
+## Limitações
+
+- **HTTPS no console** não foi implementado: o console roda com `runserver` em HTTP, restrito à rede interna e à NAT local do host.
+- **Formulários de configuração** dos serviços da N1 (Apache, vsftpd, Postfix, Dovecot) não foram feitos; o console os opera (estado, iniciar/parar/reiniciar, testes, logs), mas não edita seus arquivos.
+- **Agente de recuperação de acesso SSH** não foi feito; a recuperação documentada é pelo console da VM no VirtualBox.
+- **Testes automatizados** cobrem controle de serviços e NTP; DNS, DHCP e laboratório foram validados por testes manuais com evidências.
+- **Documentação da seção 9** está concentrada neste README e nos ADRs; não há documento separado de casos de uso nem contrato completo de API.
+- O laboratório depende do host físico ligado com o agente; com 15 GB de RAM, a capacidade foi limitada a 2 instâncias.
+- O experimento NTP mede o servidor a partir dele mesmo (sem carga de rede real).
 
 ---
 
 ## Evidências
 
-A ficha de verificação com os testes e os prints fica em [`docs/ficha-verificacao.md`](docs/ficha-verificacao.md).
-
-O mockup navegável das telas e fluxos está em [`docs/mockup.html`](docs/mockup.html). O GitHub exibe o código do arquivo: para ver o protótipo, baixe-o e abra no navegador (funciona sem internet).
+- Parte 1: [`docs/ficha-verificacao.md`](docs/ficha-verificacao.md) (prints 01–16).
+- Projeto final: [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) (prints 20+).
+- Roteiro da apresentação: [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md).
+- Mockup navegável da Parte 1: [`docs/mockup.html`](docs/mockup.html) (baixar e abrir no navegador).
