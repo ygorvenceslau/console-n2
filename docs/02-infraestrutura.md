@@ -6,7 +6,7 @@
 |---|---|---|:-:|:-:|---|---|
 | **Host** (notebook Lenovo LOQ) | hipervisor + agente do laboratório | Fedora 44 | 12 | 15 GB | SSD local | — |
 | **Debian1** | servidor (console + serviços) | Debian 13.6 | ver evid. 59 | 2 GB | VDI dinâmico | nic1 NAT (`enp0s3`), nic2 rede interna `lab1` (`enp0s8`) |
-| **UbuntuClient** | cliente da rede | Ubuntu 26.04 | ver evid. 59 | 3 GB | VDI dinâmico | nic1 rede interna `lab1` (`enp0s3`), MAC `08:00:27:8a:d9:12` |
+| **UbuntuClient** | cliente da rede | Ubuntu 26.04 | ver evid. 59 | 3 GB | VDI dinâmico | nic1 rede interna `lab1` (`enp0s3`), MAC `08:00:27:8a:d9:12`, perfil NetworkManager `lab1-fixo` em DHCP; nic2 NAT (`enp0s8`, `10.0.3.15`) só para internet |
 | **BASE-LINUX-v1** | imagem-base do laboratório (sempre desligada) | Ubuntu 26.04 + XFCE + xrdp | 1 | 2 GB | VDI + snapshot `v2` | nic1 `lab1` (nas instâncias) |
 | **LAB-*** | instâncias sob demanda | clone ligado da base | 1–2 | 2–3 GB | diferencial sobre o snapshot | nic1 `lab1`, MAC novo por instância, nic2 nenhuma |
 
