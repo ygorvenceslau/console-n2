@@ -139,3 +139,52 @@ class NtpTest(Base):
             self.assertEqual(self.client.post("/ntp/teste/", {"consultas": 10, "concorrencia": 2}).status_code, 302)
         self.assertEqual(NtpTeste.objects.count(), 1)
         self.assertTrue(Auditoria.objects.filter(recurso="ntp", resultado="sucesso").exists())
+
+
+@override_settings(CONSOLE_VDI_LIMITE_MB=5120, CONSOLE_VDI_LIMITE_CPUS=3, CONSOLE_VDI_LIMITE_INSTANCIAS=2,
+                   CONSOLE_VDI_COTA=1, CONSOLE_VDI_COTA_ADMIN=2)
+@mock.patch("painel.lab_servico._em_segundo_plano")
+class AdmissaoLabTest(Base):
+    """T-VDI-02: repetição não duplica; cota e capacidade recusam sem criar instância."""
+
+    def setUp(self):
+        from .models import LabImagem, LabPerfil
+        self.img = LabImagem.objects.create(nome="BASE-LINUX-v1", snapshot="v2", descricao="teste")
+        self.leve = LabPerfil.objects.create(nome="Leve", cpus=1, memoria_mb=2048)
+        self.padrao = LabPerfil.objects.create(nome="Padrão", cpus=2, memoria_mb=3072)
+
+    def pedir(self, nome, perfil):
+        import uuid
+        from . import lab_servico
+        return lab_servico.admitir(User.objects.get(username=nome), self.img.pk, perfil.pk, str(uuid.uuid4()))
+
+    def test_repeticao_devolve_a_mesma(self, segundo_plano):
+        from . import lab_servico
+        from .models import LabInstancia
+        op = "6f1c2a4e-0000-4000-8000-000000000001"
+        op_user = User.objects.get(username="op")
+        a, nova_a = lab_servico.admitir(op_user, self.img.pk, self.leve.pk, op)
+        b, nova_b = lab_servico.admitir(op_user, self.img.pk, self.leve.pk, op)
+        self.assertEqual((a.pk, nova_a, nova_b), (b.pk, True, False))
+        self.assertEqual(LabInstancia.objects.count(), 1)
+        self.assertEqual(segundo_plano.call_count, 1)          # provisiona uma vez só
+
+    def test_cota_do_operador(self, _):
+        from . import lab_servico
+        self.pedir("op", self.leve)
+        with self.assertRaisesMessage(lab_servico.Recusa, "Cota atingida"):
+            self.pedir("op", self.leve)
+
+    def test_capacidade_do_host(self, _):
+        from . import lab_servico
+        from .models import LabInstancia
+        self.pedir("adm", self.padrao)                          # 2 vCPU / 3 GB
+        with self.assertRaisesMessage(lab_servico.Recusa, "Sem capacidade"):
+            self.pedir("op", self.padrao)                       # passaria de 3 vCPU e 5 GB
+        self.assertEqual(LabInstancia.objects.count(), 1)
+
+    def test_outro_usuario_nao_opera(self, _):
+        from . import lab_servico
+        inst, _ = self.pedir("adm", self.leve)
+        with self.assertRaisesMessage(lab_servico.Recusa, "Apenas o dono"):
+            lab_servico.executar(User.objects.get(username="op"), inst, "excluir")

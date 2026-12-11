@@ -25,14 +25,14 @@ reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chrony
 | DHCP gerenciado (concessões, reservas, parâmetros, restauração) | ✅ | `painel/integracoes/dhcp.py`, `deploy/dhcp/` |
 | Laboratório virtual sob demanda (perfil, cota, capacidade, progresso, RDP) | ✅ | `painel/lab_servico.py`, `deploy/vdi/` |
 | Serviço exclusivo: servidor de tempo (chrony) + experimento | ✅ | `painel/integracoes/ntp.py`, `deploy/ntp/` |
-| Testes automatizados (autorização, validação, adaptadores) | ✅ parcial | `painel/tests.py` (9 testes) |
+| Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (13 testes) |
 | Decisões arquiteturais (ADR) | ✅ | [`docs/adr/`](docs/adr/) |
 | Roteiro da apresentação (10 min) | ✅ | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) |
 | Evidências do projeto final | ✅ parcial | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
 | HTTPS no console | ✖ limitação | ver [Limitações](#limitações) |
 | Formulários de configuração dos serviços da N1 | ✖ limitação | ver [Limitações](#limitações) |
 | Agente de recuperação de acesso SSH | ✖ limitação | ver [Limitações](#limitações) |
-| Documentação completa da seção 9 (casos de uso, contrato de API detalhado) | ◐ parcial | este README + ADRs |
+| Documentação de engenharia (seção 9) | ✅ | [`docs/`](docs/) — ver índice abaixo |
 
 ---
 
@@ -142,7 +142,7 @@ Decisões registradas em [`docs/adr/`](docs/adr/):
 
 - **Serviços — iniciar / parar / reiniciar:** confirmação com servidor, serviço e consequência; trava por serviço (não executa duas operações ao mesmo tempo); o resultado só é "confirmado" depois de conferir o estado no systemd **e** a porta; serviços críticos (SSH, DNS, DHCP) só pelo administrador.
 - **Auditoria persistente:** login, logout e falha de login; toda alteração e toda recusa (perfil sem permissão, validação) com usuário, IP, recurso, ação, resultado e correlação. Segredos mascarados. Somente leitura no `/admin/`.
-- **DNS (BIND 9):** registros A, CNAME, MX e TXT na zona `empresa.test` com reversa automática; validação com `named-checkzone`, troca atômica, `rndc reload` e conferência do serial com `dig`; histórico de versões e restauração.
+- **DNS (BIND 9):** registros A, CNAME, MX e TXT na zona `empresa.test`, com PTR opcional na zona reversa para registros A; validação com `named-checkzone`, troca atômica, `rndc reload` e conferência do serial com `dig`; histórico de versões e restauração.
 - **DHCP (Kea DHCPv4):** concessões reais lidas do Kea, reservas por MAC, faixa dinâmica e tempo de concessão; anuncia DNS, domínio e **servidor NTP** (opção 42); cada mudança é validada com `kea-dhcp4 -t` e, se o serviço não voltar, a configuração anterior é restaurada.
 - **Laboratório virtual:** perfis **Leve** (1 vCPU, 2 GB) e **Padrão** (2 vCPU, 3 GB); admissão com **cota** (operador 1, admin 2) e **capacidade** (5 GB, 3 vCPU, 2 instâncias); clone ligado com MAC e hostname únicos; progresso `solicitada → em criação → iniciando → disponível`, pronta só quando há concessão DHCP **e** a porta RDP responde; desligar, ligar, excluir e reconciliar com o inventário real do VirtualBox; repetição da mesma solicitação não cria VM duplicada.
 - **Tempo (chrony):** estado, referência, estrato, desvio, fontes, clientes atendidos, logs e **experimento de carga** com consultas NTP reais (resultados guardados para comparação).
@@ -296,8 +296,8 @@ python manage.py test painel
 ```
 
 Cobrem autorização do controle de serviços (admin/operador/leitor, serviço crítico, lista
-fechada, GET recusado), leitura do `chronyc`, limites e cálculo do experimento NTP contra um
-servidor NTP local de teste. Usam *mocks*: **não substituem** a demonstração real.
+fechada, GET recusado), admissão do laboratório (repetição sem duplicar, cota, capacidade, dono),
+leitura do `chronyc`, limites e cálculo do experimento NTP contra um servidor NTP local de teste. Usam *mocks*: **não substituem** a demonstração real.
 
 ---
 
@@ -384,12 +384,23 @@ mede o servidor, não a rede.
 - **HTTPS no console** não foi implementado: o console roda com `runserver` em HTTP, restrito à rede interna e à NAT local do host.
 - **Formulários de configuração** dos serviços da N1 (Apache, vsftpd, Postfix, Dovecot) não foram feitos; o console os opera (estado, iniciar/parar/reiniciar, testes, logs), mas não edita seus arquivos.
 - **Agente de recuperação de acesso SSH** não foi feito; a recuperação documentada é pelo console da VM no VirtualBox.
-- **Testes automatizados** cobrem controle de serviços e NTP; DNS, DHCP e laboratório foram validados por testes manuais com evidências.
-- **Documentação da seção 9** está concentrada neste README e nos ADRs; não há documento separado de casos de uso nem contrato completo de API.
+- **Testes automatizados** cobrem controle de serviços, admissão do laboratório e NTP; DNS, DHCP e o provisionamento real foram validados por testes de integração com evidências.
 - O laboratório depende do host físico ligado com o agente; com 15 GB de RAM, a capacidade foi limitada a 2 instâncias.
 - O experimento NTP mede o servidor a partir dele mesmo (sem carga de rede real).
 
 ---
+
+## Documentação
+
+| Documento | Conteúdo (seção do enunciado) |
+|---|---|
+| [`docs/01-visao-requisitos.md`](docs/01-visao-requisitos.md) | problema, atores, escopo, requisitos com prioridade e situação, casos de uso, rastreabilidade (9.1) |
+| [`docs/02-infraestrutura.md`](docs/02-infraestrutura.md) | VMs, endereçamento, portas, topologia, dependências, mudanças desde a N1, migração para DHCP e reversão, recriação (9.2) |
+| [`docs/03-arquitetura-dados.md`](docs/03-arquitetura-dados.md) | componentes, implantação, fronteiras de confiança, modelo de dados, retenção, contrato das rotas e do agente, permissões, auditoria, segredos, recuperação (9.3) |
+| [`docs/adr/`](docs/adr/) | 4 decisões arquiteturais (9.3) |
+| [`docs/04-implementacao.md`](docs/04-implementacao.md) | código, arquivos instalados, usuários técnicos, unidades, parâmetros, laboratório (catálogo, cotas, estados, identidade, recuperação) (9.4) |
+| [`docs/05-testes-operacao.md`](docs/05-testes-operacao.md) | plano e resultados dos testes, implantação de clone limpo, versão/backup/retorno, manual operacional (9.5) |
+| [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) | roteiro de 10 minutos (13) |
 
 ## Evidências
 

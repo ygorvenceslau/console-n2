@@ -13,7 +13,8 @@ class ContaCorreioAdmin(admin.ModelAdmin):
 class AuditoriaAdmin(admin.ModelAdmin):
     """Somente leitura também no /admin/."""
     list_display = ("instante", "username", "perfil", "recurso", "acao", "resultado", "correlacao")
-    list_filter = ("resultado", "recurso")
+    list_filter = ("resultado", "recurso", "perfil")
+    search_fields = ("username", "acao", "correlacao", "detalhe")
 
     def has_add_permission(self, request):
         return False

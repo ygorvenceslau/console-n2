@@ -8,30 +8,41 @@ IFCE · Redes de Computadores II · Prof. Matias · Aluno: Ygor Venceslau
 
 ## Rastreabilidade
 
-| Requisito | Componente | Teste | Resultado | Evidência |
-|---|---|---|:-:|---|
-| RF-SRV-01 Iniciar/parar/reiniciar com confirmação | `integracoes/controle.py`, `deploy/servicos/` | T-SRV-01 Reiniciar Apache como admin: estado e porta conferidos | ✅ 08/12 | 20 |
-| RF-SRV-02 Permissão por perfil e criticidade | `views.servicos_acao` | T-SRV-02 operador só reinicia não crítico; leitor 403; serviço fora da lista 404 | ✅ automatizado | `painel/tests.py` |
-| RF-AUD-01 Auditoria persistente | `auditoria.py` | T-AUD-01 alterações, recusas e logins gravados com usuário e IP | ✅ | 30 (a capturar) |
-| RF-DNS-01 Criar registro pelo painel | `integracoes/dns.py` | T-DNS-01 criar A, consultar do Ubuntu com `dig` | ✅ 06–07/12 | 31 (a capturar) |
-| RF-DNS-02 Restaurar versão | `dns_servico.py` | T-DNS-02 restaurar versão anterior, serial novo | ◐ repetir no ensaio | — |
-| RF-DHCP-01 Cliente por DHCP com reserva | `integracoes/dhcp.py`, `deploy/dhcp/` | T-DHCP-01 Ubuntu recebe `.20`; concessão aparece no painel | ✅ 07/12 | 32 (a capturar) |
-| RF-DHCP-02 Validação e retorno | `deploy/dhcp/console-dhcp` | T-DHCP-02 configuração inválida não entra em uso | ✅ 07/12 (validação recusou, a anterior seguiu em uso) | — |
-| RF-LAB-01 Solicitar instância com perfil | `lab_servico.py`, `integracoes/vdi.py`, agente | T-LAB-01 instância disponível em 15 s, IP `.102`, hostname `lab-f8c073` | ✅ 07/12 | 33 (a capturar) |
-| RF-LAB-02 Acesso remoto | imagem-base (xrdp) | T-LAB-02 RDP com `xfreerdp3`; `nproc`=1, 1,6 GiB | ✅ 07/12 | 34 (a capturar) |
-| RF-LAB-03 Cota, capacidade e desligar | `lab_servico.py` | T-LAB-03 desligar libera a reserva de capacidade | ✅ 07/12 | — |
-| RF-NTP-01 Servir hora à rede | `deploy/ntp/` | T-NTP-01 Debian estrato 2 com NTP.br; escuta só em `192.168.100.10:123` | ✅ 08/12 | 21 |
-| RF-NTP-02 Cliente sincronizado | `cliente-ubuntu.sh` | T-NTP-02 Ubuntu `^* 192.168.100.10`, desvio 22 µs | ✅ 08/12 | 22, 23 |
-| RF-NTP-03 Experimento | `integracoes/ntp.py` | T-NTP-03 200×10 e 2000×50: 0 perdas, p95 0,41 e 1,14 ms | ✅ 08/12 | 24 |
+A tabela completa requisito → componente → teste → evidência → versão está em
+[`01-visao-requisitos.md`](01-visao-requisitos.md#19-rastreabilidade) e o plano de testes com
+preparação, passos e resultado esperado/obtido em [`05-testes-operacao.md`](05-testes-operacao.md#51-plano-e-resultados-dos-testes).
 
 ## Evidências
 
-| # | Arquivo | Ação | Resultado |
-|:-:|---|---|---|
-| 20 | `evidencias/20-servicos-reiniciar-apache.png` | admin → Serviços → Reiniciar Apache | "Confirmado no servidor: active (running) → active (running) em 0,1 s; porta aberta" |
-| 21 | `evidencias/21-ntp-servidor.png` | Tempo (NTP) | chrony ativo, referência `200.25.72.82`, estrato 2, 4 fontes |
-| 22 | `evidencias/22-ntp-ubuntu-sincronizado.png` | Ubuntu: `chronyc -n sources` | única fonte `^* 192.168.100.10`, -22 µs |
-| 23 | `evidencias/23-ntp-clientes.png` | Tempo (NTP) → Clientes | `192.168.100.20` (6 consultas) e o experimento (2200), 0 descartadas |
-| 24 | `evidencias/24-ntp-experimento.png` | Experimento de carga | tabela dos dois testes |
+Todas: versão `entrega-final-n2` (commit informado no README), host Fedora 44 + VirtualBox 7.2.22,
+Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra senha.
 
-Prints 30–34 serão capturados no ensaio da apresentação (sem senhas na tela).
+| # | Teste | Ambiente | Ação | Resultado esperado | Arquivo |
+|:-:|---|---|---|---|---|
+| 20 | T-SRV / T-BASE | navegador do host, admin | Serviços → Reiniciar Apache | "Confirmado no servidor … porta aberta"; 8 serviços ativos | `20-servicos-reiniciar-apache.png` ✅ |
+| 21 | T-EXT-01 | navegador, admin | Tempo (NTP) | chrony ativo, referência NTP.br, estrato 2 | `21-ntp-servidor.png` ✅ |
+| 22 | T-EXT-01 | Ubuntu, terminal | `chronyc -n sources` | única fonte `^* 192.168.100.10` | `22-ntp-ubuntu-sincronizado.png` ✅ |
+| 23 | T-EXT-01 | navegador | Tempo → Clientes | `192.168.100.20` listado, 0 descartadas | `23-ntp-clientes.png` ✅ |
+| 24 | T-EXT-02 | navegador, admin | experimento 200×10 e 2000×50 | 0 perdas; p95 0,41 e 1,14 ms | `24-ntp-experimento.png` ✅ |
+| 40 | T-DEP | Debian, `vboxuser` | clone limpo, `pip install`, `migrate`, `check`, `test`, `curl` login | 13 testes OK; HTTP 200 | `40-dep-clone-limpo.png` |
+| 41 | T-BASE | Ubuntu | `curl` no site por nome | `200` | `41-base-http-ubuntu.png` |
+| 42 | T-DNS-01 | navegador, admin | DNS → criar `demo` A `192.168.100.50` | registro na tabela, versão nova com serial | `42-dns-criar.png` |
+| 43 | T-DNS-01 | Ubuntu | `dig` UDP, `+tcp`, MX e `-x` | `192.168.100.50`; MX `mail`; PTR `servidor` | `43-dns-dig-ubuntu.png` |
+| 44 | T-DNS-02 | Ubuntu + navegador | `dig inexistente…`; criar A com `999.1.1.1` | `status: NXDOMAIN`; valor recusado com mensagem | `44-dns-negativo-invalido.png` |
+| 45 | T-DNS-02 | navegador + Ubuntu | restaurar versão anterior; `dig demo…` | serial novo; `demo` responde NXDOMAIN | `45-dns-restaurar.png` |
+| 46 | T-DHCP-01 | Ubuntu | `ip -br addr`, `ip route`, `nmcli device show enp0s3`, `resolvectl status enp0s3` | `.20/24`, DNS `.10`, domínio `empresa.test` | `46-dhcp-cliente.png` |
+| 47 | T-DHCP-01 | navegador | DHCP → Concessões e Reservas | concessão ativa do MAC `08:00:27:8a:d9:12` com selo "reserva" | `47-dhcp-painel.png` |
+| 48 | T-DHCP-02 | Debian + Ubuntu | `tcpdump` na `enp0s8` enquanto o Ubuntu reconecta | Discover, Offer, Request, ACK | `48-dhcp-tcpdump.png` |
+| 49 | T-DHCP-02 | navegador | reserva de `192.168.100.20` para outro MAC | "já está reservado" e Kea ativo | `49-dhcp-conflito.png` |
+| 50 | T-EXT-01 | navegador | Serviços → Reiniciar chrony | confirmado; evento na auditoria | `50-ntp-reiniciar.png` |
+| 51 | T-EXT-02 | navegador + Ubuntu | Parar chrony → teste 50×5 → Iniciar → reteste | 50 perdas (parcial) e depois 0 perdas | `51-ntp-falha-recuperacao.png` |
+| 52 | T-VDI-01 | navegador, admin | Laboratório → Leve → Solicitar | instância disponível com IP, hostname e tempo | `52-vdi-disponivel.png` |
+| 53 | T-VDI-01 | sessão RDP | `hostnamectl`, `nproc`, `free -h`, `ip -br address`, `systemctl is-active xrdp`, `ss -lnt` | hostname `lab-…`, 1 vCPU, ~2 GB, xrdp ativo | `53-vdi-rdp.png` |
+| 54 | T-VDI-02 | navegador (operador1) + host | pedir 2ª instância; `VBoxManage list vms` | "Cota atingida"; nenhuma VM nova | `54-vdi-cota.png` |
+| 55 | T-AUD | navegador, admin | sair, entrar, Auditoria filtrada | eventos de login, sucesso e recusado | `55-auditoria.png` |
+| 56 | T-VDI-03 | host + navegador | parar agente → ação falha → iniciar → Reconciliar | erro explícito; estados corrigidos | `56-vdi-reconciliar.png` |
+| 57 | T-VDI-04 / T-SEG | navegador (operador1) | operar instância do admin | "Apenas o dono…" e auditoria `recusado` | `57-vdi-outro-usuario.png` |
+| 58 | T-VDI-04 | host | `VBoxManage list vms` após excluir | base, Debian1, UbuntuClient intactos | `58-vdi-exclusao.png` |
+| 59 | infraestrutura | host | `lscpu`, `free -h`, `VBoxManage --version`, `list vms`, `showvminfo` (CPU/RAM) | valores da seção 2.1 | `59-host-inventario.png` |
+
+Arquivos sem ✅ ainda serão capturados na sessão de evidências.

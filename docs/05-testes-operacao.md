@@ -1,0 +1,125 @@
+# 5. Testes, implantação e operação (seção 9.5)
+
+## 5.1 Plano e resultados dos testes
+
+Ambiente de todos os testes: host Fedora 44 + VirtualBox 7.2.22, Debian1 `192.168.100.10`,
+UbuntuClient `192.168.100.20`, versão `entrega-final-n2`. As evidências estão em
+`docs/evidencias/` e descritas em [`ficha-projeto-final.md`](ficha-projeto-final.md).
+
+### Testes automatizados
+
+`python manage.py test painel` (Debian, `vboxuser`, `.venv` ativo) — **13 testes, todos passam**:
+
+| Classe | O que verifica |
+|---|---|
+| `ControleServicosTest` | admin executa qualquer ação e gera auditoria; operador só reinicia não crítico (SSH e Parar → 403, auditados); leitor → 403 sem executar; serviço/ação fora da lista → 404; GET → 405 |
+| `AdmissaoLabTest` | repetição do mesmo identificador de operação devolve a mesma instância e provisiona uma vez; cota do operador; capacidade do host; outro usuário não opera a instância |
+| `NtpTest` | leitura do CSV do `chronyc` (tracking, sources, clients); limites do experimento; cálculo de atraso/deslocamento contra um servidor NTP de teste local; leitor não executa o experimento, operador executa e gera `NtpTeste` + auditoria |
+
+Usam *mocks* para isolar systemd, chrony e o agente; **não substituem** os testes de integração abaixo.
+
+### Testes de aceitação (integração com os serviços reais)
+
+| ID | Requisito | Preparação | Passos | Esperado | Obtido | Evid. |
+|---|---|---|---|---|---|---|
+| T-BASE | RF-BASE-01 | serviços da N1 ativos | Serviços: todos ativos; Ubuntu: `curl -s -o /dev/null -w '%{http_code}\n' http://site.empresa.test/`; FTP, e-mail e SSH pela ficha da Parte 1 | HTTP 200, portas abertas, fluxos da Parte 1 funcionando | 8 serviços ativos e portas abertas (08/12) | 20, 41 |
+| T-SRV | RF-SRV-01/02 | admin logado | Serviços → Reiniciar Apache → confirmar | "Confirmado no servidor", estado e porta conferidos | `active (running) → active (running) em 0,1 s; porta aberta` (08/12) | 20 |
+| T-DNS-01 | RF-DNS-01 | BIND ativo | DNS → criar `demo` A `192.168.100.50`; no Ubuntu `dig @192.168.100.10 demo.empresa.test A +noall +answer`, `dig +tcp …`, `dig … empresa.test MX`, `dig -x 192.168.100.10`; Auditoria | resposta com o valor novo por UDP e TCP; MX e PTR corretos; evento `dns` sucesso | | 42, 43 |
+| T-DNS-02 | RF-DNS-02 | registro `demo` criado | `dig @192.168.100.10 inexistente.empresa.test A` (sem `+short`); DNS → criar A com valor `999.1.1.1`; restaurar a versão anterior à criação do `demo`; `dig` de novo | `status: NXDOMAIN`; valor recusado com mensagem; após restaurar, `demo` some (NXDOMAIN) e o serial é novo | | 44, 45 |
+| T-DHCP-01 | RF-DHCP-01/03 | Kea ativo; Ubuntu em DHCP | Ubuntu: `ip -br addr`, `ip route`, `nmcli device show enp0s3`, `resolvectl status enp0s3`; painel DHCP | `192.168.100.20/24`, DNS `192.168.100.10`, domínio `empresa.test`; concessão do MAC `08:00:27:8a:d9:12` no painel | `.20` recebido pela reserva (07/12) | 46, 47 |
+| T-DHCP-02 | RF-DHCP-02 | — | Debian: `sudo tcpdump -ni enp0s8 -c 12 'udp port 67 or udp port 68'`; Ubuntu: `sudo nmcli con down <conexão>; sudo nmcli con up <conexão>`; painel: criar reserva com IP `192.168.100.20` para outro MAC | captura com Discover/Offer/Request/ACK; Ubuntu de volta em `.20`; reserva conflitante recusada; Kea segue ativo | validação inválida não entrou em uso (07/12) | 48, 49 |
+| T-EXT-01 | RF-EXT-01/02 | chrony ativo nos dois | Tempo (NTP): estado, fontes, clientes; Ubuntu `chronyc -n sources` e `chronyc tracking`; Serviços → Reiniciar chrony; Auditoria | Debian estrato 2 com NTP.br; Ubuntu `^* 192.168.100.10`; cliente `.20` listado; reinício confirmado e auditado | estrato 2, Ubuntu `^*` com −22 µs, `.20` listado (08/12) | 21, 22, 23, 50 |
+| T-EXT-02 | RF-EXT-03 | chrony ativo | **falha controlada:** Serviços → Parar chrony; Tempo → teste 50×5 (diagnóstico: todas perdidas, resultado parcial); Serviços → Iniciar chrony; reteste 50×5; Ubuntu `chronyc -n sources` | com o serviço parado 50 perdas e evento "parcial"; após iniciar, 0 perdas e Ubuntu volta a `^*` | carga 200×10 e 2000×50 sem perdas, p95 0,41/1,14 ms (08/12) | 24, 51 |
+| T-VDI-01 | RF-VDI-01/04 | agente ativo; capacidade livre | Laboratório → perfil Leve → Solicitar; acompanhar; `xfreerdp3 /v:IP /u:aluno /cert:ignore`; na sessão: `hostnamectl`, `nproc`, `free -h`, `ip -br address`, `systemctl is-active xrdp`, `ss -lnt` | instância própria (UUID, dono), 1 vCPU / ~2 GB, hostname `lab-…` diferente do cliente, xrdp ativo em 3389 | disponível em 15 s, IP `.102`, `lab-f8c073`, `nproc`=1, 1,6 GiB (07/12) | 52, 53 |
+| T-VDI-02 | RF-VDI-02/03 | operador1 com 1 instância | operador1 pede a 2ª; admin pede até passar do limite de 2 instâncias; Fedora `VBoxManage list vms` antes e depois | recusas "Cota atingida" / "Sem capacidade" sem VM nova no host (a repetição do mesmo pedido é coberta por `AdmissaoLabTest`) | | 54 |
+| T-VDI-03 | RF-VDI-06 | 1 instância disponível | Fedora: `systemctl --user stop agente-vdi`; no painel desligar a instância (falha com motivo); `systemctl --user start agente-vdi`; Reconciliar | erro explícito com o agente parado; após reconciliar, estado igual ao do VirtualBox, auditoria preservada | | 56 |
+| T-VDI-04 | RF-VDI-05 | instância do admin | operador1 tenta operar a instância do admin; admin exclui; Fedora `VBoxManage list vms` | recusa "Apenas o dono…" auditada; exclusão remove só a `LAB-*`; base, Debian1 e UbuntuClient continuam | desligar liberou a reserva (07/12) | 57, 58 |
+| T-SEG | RNF-SEG-02 | leitor1 | leitor1 abre Serviços, DNS, Laboratório (sem botões de escrita); testes automatizados de 403; Auditoria com `recusado` | backend recusa e registra sem expor segredos | 403 do leitor (Parte 1, evid. 15) e testes automatizados | 15, 57 |
+| T-AUD | RF-AUD-01 | operações acima feitas | Sair, entrar de novo, abrir Auditoria, filtrar por `recusado` e buscar uma correlação | trilha consultável após nova sessão, com login/logout e resultados | | 55 |
+| T-DEP | RNF-OPE-01 | Debian com internet pela NAT | clone limpo em `/tmp` (5.2) até o teste de saúde | dependências, migrações e testes reproduzidos | | 40 |
+
+Colunas "Obtido" vazias são preenchidas na sessão de evidências; o resultado fica no print correspondente.
+
+## 5.2 Implantação a partir de clone limpo (T-DEP)
+
+No Debian, como `vboxuser`, **sem tocar na instalação em uso**:
+
+```bash
+cd /tmp && rm -rf limpo && git clone --branch entrega-final-n2 https://github.com/ygorvenceslau/console-n2.git limpo
+# (antes de a tag existir, usar --branch main)
+cd limpo
+python3 --version                                  # 3.13.x
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt                    # versões fixas
+cp .env.example .env && chmod 600 .env             # valores fictícios bastam para o teste
+python manage.py migrate                           # 0001–0006 num banco novo
+python manage.py check
+python manage.py test painel                       # 13 testes
+python manage.py runserver 127.0.0.1:8001 &        # saúde: página de login responde
+sleep 3; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/login/    # 200
+kill %1; cd /tmp && rm -rf limpo
+```
+
+**O que este teste valida:** dependências, migrações, configuração por `.env` e a aplicação
+subindo. **O que continua manual:** instalação dos pacotes do sistema e dos helpers
+(`deploy/*/instalar.sh`, com sudo), preparação da imagem-base e instalação do agente no host.
+
+## 5.3 Versão, atualização, backup e retorno
+
+- **Versão implantada:** `git describe --tags` e `git rev-parse HEAD` no Debian devem mostrar `entrega-final-n2` e o hash informado na entrega.
+- **Backup (antes de atualizar):** `cp db.sqlite3 ~/backup/db-$(date +%F).sqlite3 && cp .env ~/backup/` — e, para os servidores, as versões ficam no próprio banco (DNS/DHCP) e o Kea guarda `kea-dhcp4.conf.anterior`.
+- **Atualizar:** `git fetch --tags && git checkout <nova-tag>` → `pip install -r requirements.txt` → `python manage.py migrate` → rodar os `instalar.sh` que mudaram → reiniciar o console → `python manage.py test painel`.
+- **Retornar à versão anterior:** `git checkout <tag-anterior>`; como as migrações 0003–0006 só criam tabelas, o código anterior funciona com o banco atual. Para voltar também os dados, parar o console e restaurar o `db.sqlite3` do backup daquela versão. Depois do retorno, regenerar DNS e DHCP a partir do banco restaurado (`python manage.py dhcp_inicial`; DNS: restaurar a versão desejada no painel).
+
+## 5.4 Manual operacional
+
+### Iniciar e parar o ambiente
+
+1. Host: ligar **Debian1** e **UbuntuClient** (o agente sobe com a sessão do usuário; conferir `systemctl --user is-active agente-vdi`).
+2. Host: `ssh -p 2222 vboxuser@127.0.0.1` → `cd ~/console-n2 && . .venv/bin/activate && python manage.py runserver 0.0.0.0:8000`.
+3. Navegador: `http://127.0.0.1:8000/` (host) ou `http://192.168.100.10:8000/` (Ubuntu).
+4. Para desligar: excluir ou desligar as instâncias pelo painel, `Ctrl+C` no runserver, desligar Ubuntu e Debian por ACPI (sem salvar estado).
+
+### Consultar logs
+
+| Onde | Como |
+|---|---|
+| Console | Logs técnicos → serviço (Apache, vsftpd, Postfix, Dovecot, SSH, BIND, Kea, chrony), linhas, período, filtro |
+| Debian | `sudo journalctl -u named|kea-dhcp4-server|chrony -n 50 --no-pager` |
+| Agente | `journalctl --user -u agente-vdi -n 50` no host |
+| Console (processo) | saída do `runserver` na aba 1 |
+
+### Diagnosticar falhas
+
+| Sintoma | Verificação | Correção |
+|---|---|---|
+| Página DNS com erro de `rndc` | `sudo named-checkconf`; `systemctl status named` | corrigir e restaurar a última versão no painel |
+| Ubuntu sem IP | painel DHCP (concessões); `sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf`; `ss -lunp | grep :67` | restaurar versão do DHCP; `nmcli con up` no Ubuntu |
+| Instância parada em "iniciando" | painel DHCP mostra a concessão do MAC? `VBoxManage showvminfo LAB-…` | aguardar 300 s; depois Limpar e pedir de novo |
+| Laboratório: "agente não respondeu" | host: `systemctl --user status agente-vdi`; Debian: `curl -s -o /dev/null -w '%{http_code}' http://10.0.2.2:8765/saude` (401 = vivo, sem assinatura) | `systemctl --user restart agente-vdi`; Reconciliar |
+| Tempo: estrato 10 | Tempo (NTP) → fontes inutilizáveis | Debian sem internet; serviço continua; verificar a NAT |
+| Ação de serviço "resultado desconhecido" | Serviços → Testar novamente | só repetir depois de conferir o estado |
+
+### Restaurar configurações
+
+- **DNS / DHCP:** página do serviço → Histórico de versões → Restaurar.
+- **Kea à mão:** `sudo cp -a /etc/kea/kea-dhcp4.conf.anterior /etc/kea/kea-dhcp4.conf && sudo systemctl restart kea-dhcp4-server`.
+- **Hostname:** Acesso SSH → Restaurar.
+- **chrony:** `sudo install -m 644 deploy/ntp/console-n2.conf /etc/chrony/conf.d/ && sudo systemctl restart chrony`.
+
+### Recuperar acesso
+
+- **Console sem login:** `python manage.py changepassword admin` no Debian.
+- **SSH perdido:** abrir a janela do Debian1 no VirtualBox, entrar no console local, corrigir `/etc/ssh/sshd_config.d/50-console-n2.conf` e `sudo systemctl restart ssh` (o console não oferece agente de recuperação — limitação).
+- **Token do agente vazado:** apagar `~/.config/console-n2/agente.env` e rodar `instalar-agente.sh` de novo (gera e copia um novo).
+
+### Repetir os testes
+
+`python manage.py test painel` e a tabela 5.1, na ordem: T-BASE, T-DNS, T-DHCP, T-EXT, T-VDI, T-SEG, T-AUD.
+Depois: remover o registro `demo` do DNS e excluir as instâncias de teste.
+
+## 5.5 Evidência de reprodução
+
+Procedimento 5.2 executado no Debian (evidência 40): clone limpo, instalação das dependências,
+migrações num banco novo, `check`, os 13 testes e a página de login respondendo 200.
+Continua manual: instalação dos pacotes e helpers com sudo, imagem-base e agente do host.
