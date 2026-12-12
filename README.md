@@ -28,7 +28,7 @@ reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chrony
 | Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (13 testes) |
 | Decisões arquiteturais (ADR) | ✅ | [`docs/adr/`](docs/adr/) |
 | Roteiro da apresentação (10 min) | ✅ | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) |
-| Evidências do projeto final | ✅ parcial | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
+| Evidências do projeto final (20 prints, 40–59 e 20–24) | ✅ | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
 | HTTPS no console | ✖ limitação | ver [Limitações](#limitações) |
 | Formulários de configuração dos serviços da N1 | ✖ limitação | ver [Limitações](#limitações) |
 | Agente de recuperação de acesso SSH | ✖ limitação | ver [Limitações](#limitações) |

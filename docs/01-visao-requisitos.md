@@ -41,7 +41,7 @@ iniciar/parar/reiniciar serviços; DNS (BIND 9); DHCP (Kea DHCPv4); laboratório
 serviços da N1; agente de recuperação de acesso SSH; acesso ao desktop pelo navegador
 (Guacamole).
 
-**Restrições:** host com 15 GB de RAM e 12 CPUs (Debian 2 GB + Ubuntu 3 GB já ligados);
+**Restrições:** host com 15 GB de RAM e 12 CPUs (Debian 2 GB + Ubuntu 6 GB já ligados; ~4,5 GB livres);
 console sem root; rede interna isolada (`lab1`); prazo do semestre.
 
 ## 1.5 Funcionalidades existentes e incrementos finais
