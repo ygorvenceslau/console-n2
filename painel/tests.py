@@ -211,6 +211,7 @@ AMOSTRA_TGT = """Target 1: iqn.2026-12.test.empresa:dados
             Backing store path: /srv/iscsi/dados.img
     Account information:
     ACL information:
+        192.168.100.0/24
         iqn.2004-10.com.ubuntu:01:abc123
 """
 IQN_UBUNTU = "iqn.2004-10.com.ubuntu:01:abc123"
@@ -250,6 +251,7 @@ class IscsiTest(Base):
                             {"nome": "vazio", "tamanho_mb": 64, "clientes": []}])
         self.assertIn("initiator-name " + IQN_UBUNTU, conf)
         self.assertIn("initiator-address 127.0.0.1", conf)          # sem cliente = fechado para a rede
+        self.assertIn("initiator-address 192.168.100.0/24", conf)   # com cliente: só da rede interna
         helper = pathlib.Path(__file__).resolve().parent.parent / "deploy/iscsi/console-iscsi"
         texto = helper.read_text()
         prefixo = re_mod.search(r"PREFIXO='([^']+)'", texto).group(1)
@@ -268,7 +270,7 @@ class IscsiTest(Base):
         a = alvos["iqn.2026-12.test.empresa:dados"]
         self.assertEqual(a["sessoes"], [{"iniciador": IQN_UBUNTU, "ip": "192.168.100.20"}])
         self.assertEqual([l["caminho"] for l in a["luns"]], ["/srv/iscsi/dados.img"])
-        self.assertEqual(a["acl"], [IQN_UBUNTU])
+        self.assertEqual(a["acl"], ["192.168.100.0/24", IQN_UBUNTU])
 
     @mock.patch.object(metricas, "estado_servico", return_value=ESTADO_ATIVO)
     def test_fluxo_pelo_painel(self, _):

@@ -30,7 +30,7 @@ def _contexto(request, **extra):
         v.alvo = a
         v.sessoes = a["sessoes"] if a else []
         v.acl_servidor = a["acl"] if a else []
-        v.divergente = bool(a) and sorted(x for x in v.acl_servidor if x != "127.0.0.1") != sorted(v.clientes)
+        v.divergente = bool(a) and sorted(x for x in v.acl_servidor if x.startswith("iqn.")) != sorted(v.clientes)
     ctx["volumes"] = volumes
     ctx["total_mb"] = sum(v.tamanho_mb for v in volumes)
     ctx["sessoes"] = sum(len(v.sessoes) for v in volumes)

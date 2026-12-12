@@ -13,6 +13,7 @@ HELPER = "/usr/local/sbin/console-iscsi"
 PREFIXO = "iqn.2026-12.test.empresa:"
 DIR_VOLUMES = "/srv/iscsi"
 PORTA = 3260
+REDE_CLIENTES = "192.168.100.0/24"
 RE_NOME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 RE_IQN = re.compile(r"^iqn\.\d{4}-\d{2}\.[A-Za-z0-9.:_-]{1,200}$")
 TAM_MIN, TAM_MAX, TOTAL_MAX, MAX_VOLUMES, MAX_CLIENTES = 64, 2048, 4096, 6, 8
@@ -77,7 +78,13 @@ def gerar(volumes):
         linhas += [f"# tamanho {v['nome']} {v['tamanho_mb']}",
                    f"<target {iqn_do_volume(v['nome'])}>",
                    f"    backing-store {DIR_VOLUMES}/{v['nome']}.img"]
-        linhas += [f"    initiator-name {c}" for c in v["clientes"]] or ["    initiator-address 127.0.0.1"]
+        if v["clientes"]:
+            # duas barreiras (o tgt exige as duas): vir da rede interna E ter um IQN autorizado.
+            # Sem initiator-address o tgt-admin liberaria qualquer endereço (ALL).
+            linhas += [f"    initiator-address {REDE_CLIENTES}"]
+            linhas += [f"    initiator-name {c}" for c in v["clientes"]]
+        else:
+            linhas += ["    initiator-address 127.0.0.1"]
         linhas += ["</target>", ""]
     return "\n".join(linhas)
 

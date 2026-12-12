@@ -27,7 +27,7 @@ case "${1:-}" in
     exec /usr/sbin/tgt-admin -s ;;
   aplicar)
     [ -f "$STAGE" ] || { echo "ERRO: candidato ausente" >&2; exit 2; }
-    if grep -nvE "^(# .*|<target ${PREFIXO}${NOME}>|    backing-store ${DIR}/${NOME}\.img|    initiator-name iqn\.[0-9]{4}-[0-9]{2}\.[A-Za-z0-9.:_-]{1,200}|    initiator-address 127\.0\.0\.1|</target>|)$" "$STAGE" >&2; then
+    if grep -nvE "^(# .*|<target ${PREFIXO}${NOME}>|    backing-store ${DIR}/${NOME}\.img|    initiator-name iqn\.[0-9]{4}-[0-9]{2}\.[A-Za-z0-9.:_-]{1,200}|    initiator-address (127\.0\.0\.1|192\.168\.100\.0/24)|</target>|)$" "$STAGE" >&2; then
       echo "ERRO: linha fora do formato permitido (acima); nada foi alterado" >&2; exit 2
     fi
     install -d -m 750 -o root -g root "$DIR"
