@@ -188,3 +188,112 @@ class AdmissaoLabTest(Base):
         inst, _ = self.pedir("adm", self.leve)
         with self.assertRaisesMessage(lab_servico.Recusa, "Apenas o dono"):
             lab_servico.executar(User.objects.get(username="op"), inst, "excluir")
+
+
+AMOSTRA_TGT = """Target 1: iqn.2026-12.test.empresa:dados
+    System information:
+        Driver: iscsi
+        State: ready
+    I_T nexus information:
+        I_T nexus: 2
+            Initiator: iqn.2004-10.com.ubuntu:01:abc123 alias: UbuntuClient
+            Connection: 0
+                IP Address: 192.168.100.20
+    LUN information:
+        LUN: 0
+            Type: controller
+            Size: 0 MB, Block size: 1
+            Backing store path: None
+        LUN: 1
+            Type: disk
+            Size: 537 MB, Block size: 512
+            Backing store type: rdwr
+            Backing store path: /srv/iscsi/dados.img
+    Account information:
+    ACL information:
+        iqn.2004-10.com.ubuntu:01:abc123
+"""
+IQN_UBUNTU = "iqn.2004-10.com.ubuntu:01:abc123"
+
+
+class IscsiTest(Base):
+    """T-EXT: validação, geração aceita pelo helper, leitura do tgt-admin e permissões."""
+
+    def test_validacao(self):
+        from .integracoes import iscsi
+        ok = iscsi.validar_volume({"nome": "dados", "tamanho_mb": "512", "clientes": IQN_UBUNTU + "\n"}, [])
+        self.assertEqual(ok["clientes"], [IQN_UBUNTU])
+        casos = [({"nome": "Dados!", "tamanho_mb": "512"}, "Nome"),
+                 ({"nome": "x2", "tamanho_mb": "10"}, "Tamanho entre"),
+                 ({"nome": "x2", "tamanho_mb": "512", "clientes": "nao-e-iqn"}, "IQN inválido"),
+                 ({"nome": "x2", "tamanho_mb": "512", "clientes": f"{IQN_UBUNTU}\n{IQN_UBUNTU}"}, "repetido")]
+        for dados, msg in casos:
+            with self.assertRaisesMessage(iscsi.ErroISCSI, msg):
+                iscsi.validar_volume(dados, [])
+        with self.assertRaisesMessage(iscsi.ErroISCSI, "Já existe"):
+            iscsi.validar_volume({"nome": "dados", "tamanho_mb": "64"}, [ok])
+        with self.assertRaisesMessage(iscsi.ErroISCSI, "passaria de"):
+            iscsi.validar_volume({"nome": "grande", "tamanho_mb": "2048"},
+                                 [{"nome": "a1", "tamanho_mb": 2048, "clientes": []},
+                                  {"nome": "a2", "tamanho_mb": 100, "clientes": []}])
+        with self.assertRaisesMessage(iscsi.ErroISCSI, "só é definido na criação"):
+            iscsi.validar_volume({"nome": "dados", "tamanho_mb": "600"}, [], original=ok)
+
+    def test_gerado_passa_no_filtro_do_helper(self):
+        """A configuração gerada tem de passar no mesmo filtro de linhas que o helper aplica como root."""
+        import pathlib
+        import re as re_mod
+        import subprocess as sp
+        import tempfile as tf
+        from .integracoes import iscsi
+        conf = iscsi.gerar([{"nome": "dados", "tamanho_mb": 512, "clientes": [IQN_UBUNTU]},
+                            {"nome": "vazio", "tamanho_mb": 64, "clientes": []}])
+        self.assertIn("initiator-name " + IQN_UBUNTU, conf)
+        self.assertIn("initiator-address 127.0.0.1", conf)          # sem cliente = fechado para a rede
+        helper = pathlib.Path(__file__).resolve().parent.parent / "deploy/iscsi/console-iscsi"
+        texto = helper.read_text()
+        prefixo = re_mod.search(r"PREFIXO='([^']+)'", texto).group(1)
+        nome = re_mod.search(r"NOME='([^']+)'", texto).group(1)
+        padrao = re_mod.search(r'grep -nvE "(\^.*\$)" "\$STAGE"', texto).group(1)
+        padrao = padrao.replace("${PREFIXO}", prefixo).replace("${NOME}", nome).replace("${DIR}", "/srv/iscsi")
+        with tf.NamedTemporaryFile("w", suffix=".conf", delete=False) as f:
+            f.write(conf + "\n<target iqn.2026-12.test.empresa:x>; rm -rf /\n")
+        r = sp.run(["grep", "-nvE", padrao, f.name], capture_output=True, text=True)
+        self.assertEqual(r.stdout.count("\n"), 1)                    # só a linha maliciosa é rejeitada
+        self.assertIn("rm -rf", r.stdout)
+
+    def test_leitura_do_tgt_admin(self):
+        from .integracoes import iscsi
+        alvos = iscsi.interpretar_estado(AMOSTRA_TGT)
+        a = alvos["iqn.2026-12.test.empresa:dados"]
+        self.assertEqual(a["sessoes"], [{"iniciador": IQN_UBUNTU, "ip": "192.168.100.20"}])
+        self.assertEqual([l["caminho"] for l in a["luns"]], ["/srv/iscsi/dados.img"])
+        self.assertEqual(a["acl"], [IQN_UBUNTU])
+
+    @mock.patch.object(metricas, "estado_servico", return_value=ESTADO_ATIVO)
+    def test_fluxo_pelo_painel(self, _):
+        from .integracoes import iscsi
+        from .models import IscsiVersao, IscsiVolume
+        with mock.patch.object(iscsi, "aplicar", return_value="OK") as ap, \
+                mock.patch.object(iscsi, "estado", return_value=(iscsi.interpretar_estado(AMOSTRA_TGT), AMOSTRA_TGT)), \
+                mock.patch.object(iscsi, "escutando", return_value=True):
+            self.entrar("op")
+            self.assertEqual(self.client.get("/iscsi/").status_code, 200)
+            self.assertEqual(self.client.post("/iscsi/salvar/", {"nome": "dados", "tamanho_mb": "512"}).status_code, 403)
+            self.entrar("adm")
+            r = self.client.post("/iscsi/salvar/", {"nome": "dados", "tamanho_mb": "512", "clientes": IQN_UBUNTU})
+            self.assertEqual(r.status_code, 302)
+            r = self.client.post("/iscsi/salvar/", {"nome": "ruim", "tamanho_mb": "512", "clientes": "xyz"})
+            self.assertEqual(r.status_code, 400)                       # recusado, nada aplicado
+            vol = IscsiVolume.objects.get(nome="dados")
+            r = self.client.post("/iscsi/salvar/", {"id": vol.pk, "nome": "dados", "tamanho_mb": "512", "clientes": ""})
+            self.assertEqual(r.status_code, 302)                       # revogar o cliente
+            self.assertEqual(IscsiVolume.objects.get(nome="dados").clientes, [])
+            primeira = IscsiVersao.objects.order_by("pk").first()
+            self.assertEqual(self.client.post(f"/iscsi/versao/{primeira.pk}/restaurar/").status_code, 302)
+            self.assertEqual(IscsiVolume.objects.get(nome="dados").clientes, [IQN_UBUNTU])
+            self.assertEqual(ap.call_count, 3)
+            pagina = self.client.get("/iscsi/").content.decode()
+            self.assertIn("192.168.100.20", pagina)
+        self.assertTrue(Auditoria.objects.filter(recurso="iscsi", resultado="recusado").exists())
+        self.assertEqual(Auditoria.objects.filter(recurso="iscsi", resultado="sucesso").count(), 3)

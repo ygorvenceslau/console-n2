@@ -6,7 +6,7 @@ set -euo pipefail
 ACAO="${1:-}"; UNIDADE="${2:-}"
 case "$ACAO" in start|stop|restart) ;; *) echo "ERRO: ação não permitida" >&2; exit 2;; esac
 case "$UNIDADE" in
-  apache2|vsftpd|postfix|dovecot|ssh|named|kea-dhcp4-server|chrony) ;;
+  apache2|vsftpd|postfix|dovecot|ssh|named|kea-dhcp4-server|tgt|chrony) ;;
   *) echo "ERRO: serviço fora da lista permitida" >&2; exit 2;;
 esac
 /usr/bin/systemctl "$ACAO" "$UNIDADE"

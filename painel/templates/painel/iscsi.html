@@ -1,0 +1,121 @@
+{% extends "painel/base.html" %}
+{% block titulo %}iSCSI{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <h1 class="h3 mb-0">Armazenamento em blocos · iSCSI (tgt)</h1>
+  <span class="badge text-bg-info">serviço exclusivo · incremento 4</span>
+  <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'iscsi' %}">⟳ Atualizar</a>
+</div>
+<p class="text-muted small">O Debian exporta volumes como discos de rede (porta {{ porta }}/TCP). Cada volume é um alvo <code>{{ prefixo }}&lt;nome&gt;</code> com um arquivo em <code>/srv/iscsi</code>; só os clientes (IQN do iniciador) da lista conseguem entrar. A configuração é gerada pelo console, conferida linha a linha pelo helper e aplicada com <code>tgt-admin</code>; se falhar, a anterior volta.</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Serviço (tgt)</div>
+    {% if estado.estado == "ativo" %}<span class="badge text-bg-success">● Ativo</span>
+    {% elif estado.estado == "inativo" %}<span class="badge text-bg-secondary">○ Inativo</span>
+    {% elif estado.estado == "falha" %}<span class="badge text-bg-danger">✖ Falha</span>
+    {% else %}<span class="badge text-bg-warning">? Desconhecido</span>{% endif %}
+    <div class="small text-muted">{{ estado.detalhe }}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Porta {{ porta }}/TCP</div>
+    <div>{% if escutando %}✔ aceitando conexão{% else %}✖ sem resposta{% endif %}</div>
+    <div class="small text-muted">teste de conexão TCP em {{ servidor_ip }}</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Volumes · espaço atribuído</div>
+    <div class="fs-5">{{ volumes|length }} · {{ total_mb }} MB</div>
+    <div class="small text-muted">limite {{ limites.volumes }} volumes / {{ limites.total }} MB</div>
+  </div></div></div>
+  <div class="col-md-3"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Sessões ativas</div>
+    <div class="fs-5">{{ sessoes }}</div>
+    <div class="small text-muted">clientes conectados agora (tgt-admin -s)</div>
+  </div></div></div>
+</div>
+{% if estado_erro %}<div class="alert alert-danger">✖ {{ estado_erro }}</div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Volumes e acesso</h2>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Volume</th><th>Clientes autorizados</th><th>Sessões agora</th>{% if pode_alterar %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for v in volumes %}
+          <tr {% if editando == v.pk %}class="table-warning"{% endif %}>
+            <td><strong>{{ v.nome }}</strong> · {{ v.tamanho_mb }} MB
+              <div class="small text-muted"><code>{{ v.iqn }}</code></div>
+              <div class="small text-muted">{{ v.descricao }}</div>
+              {% if v.alvo %}<span class="badge text-bg-success">exportado</span>{% else %}<span class="badge text-bg-warning">não encontrado no tgt</span>{% endif %}</td>
+            <td class="small">{% for c in v.clientes %}<code>{{ c }}</code><br>{% empty %}<span class="text-muted">nenhum (bloqueado para a rede)</span>{% endfor %}
+              {% if v.divergente %}<div class="text-warning">⚠ o tgt ainda usa outra lista (alvo em uso: muda quando o cliente sair)</div>{% endif %}</td>
+            <td class="small">{% for s in v.sessoes %}{{ s.ip|default:"?" }}<div class="text-muted"><code>{{ s.iniciador }}</code></div>{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
+            {% if pode_alterar %}<td class="text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="?editar={{ v.pk }}">Editar</a>
+              <form method="post" action="{% url 'iscsi_remover' v.pk %}" class="d-inline"
+                    onsubmit="return confirm('Remover o volume {{ v.nome }} do alvo iSCSI no servidor {{ servidor_ip }}? Os clientes deixam de conseguir entrar; o arquivo do disco é mantido em /srv/iscsi.');">
+                {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Remover</button></form></td>{% endif %}
+          </tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">Nenhum volume.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">{% if editando %}Alterar volume{% else %}Novo volume{% endif %}</h2>
+      {% if pode_alterar %}
+        {% if erro_form %}<div class="alert alert-danger" role="alert">✖ Alteração recusada; a configuração em uso foi mantida. {{ erro_form }}</div>{% endif %}
+        <form method="post" action="{% url 'iscsi_salvar' %}" class="row g-2" novalidate
+              onsubmit="return confirm('Aplicar no alvo iSCSI do servidor {{ servidor_ip }}? Clientes fora da lista não conseguem novos logins; sessões abertas continuam até sair.');">
+          {% csrf_token %}{% if editando %}<input type="hidden" name="id" value="{{ editando }}">{% endif %}
+          <div class="col-md-4"><label class="form-label" for="v-nome">Nome</label>
+            <input id="v-nome" name="nome" class="form-control" value="{{ form.nome }}" placeholder="dados" {% if editando %}readonly{% endif %} required></div>
+          <div class="col-md-3"><label class="form-label" for="v-tam">Tamanho (MB)</label>
+            <input id="v-tam" name="tamanho_mb" type="number" min="{{ limites.min }}" max="{{ limites.max }}" class="form-control" value="{{ form.tamanho_mb }}" placeholder="512" {% if editando %}readonly{% endif %} required></div>
+          <div class="col-md-5"><label class="form-label" for="v-desc">Descrição (opcional)</label>
+            <input id="v-desc" name="descricao" class="form-control" value="{{ form.descricao }}" maxlength="100"></div>
+          <div class="col-12"><label class="form-label" for="v-cli">Clientes autorizados (IQN do iniciador, um por linha)</label>
+            <textarea id="v-cli" name="clientes" class="form-control font-monospace" rows="3" placeholder="iqn.2004-10.com.ubuntu:01:abcdef123456">{{ form.clientes }}</textarea>
+            <div class="form-text">No Ubuntu: <code>sudo cat /etc/iscsi/initiatorname.iscsi</code>. Lista vazia = ninguém da rede entra. Tamanho de {{ limites.min }} a {{ limites.max }} MB, definido só na criação.</div></div>
+          <div class="col-12"><button class="btn btn-success" type="submit">{% if editando %}Validar e aplicar alteração{% else %}Validar e criar volume{% endif %}</button>
+            {% if editando %}<a class="btn btn-outline-secondary" href="{% url 'iscsi' %}">Cancelar</a>{% endif %}</div>
+        </form>
+      {% else %}<div class="alert alert-secondary mb-0">🔒 Seu perfil ({{ perfil }}) pode consultar; alterar volumes e acessos é exclusivo do administrador.</div>{% endif %}
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Estado bruto do alvo (tgt-admin -s)</h2>
+      <pre class="border rounded p-2 bg-body-tertiary small mb-0" style="max-height:220px;overflow:auto">{{ bruto|default:"(indisponível)" }}</pre>
+    </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Versões aplicadas</h2>
+      <table class="table table-sm mb-0"><tbody>
+      {% for v in versoes %}
+        <tr><td class="small">{{ v.motivo }}<div class="text-muted">{{ v.autor }} · {{ v.criada_em|date:"d/m H:i:s" }}</div></td>
+          <td>{% if forloop.first %}<span class="badge text-bg-success">em uso</span>{% elif pode_alterar %}
+            <form method="post" action="{% url 'iscsi_restaurar' v.pk %}" onsubmit="return confirm('Restaurar esta versão do alvo iSCSI no servidor {{ servidor_ip }}?');">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-success" type="submit">Restaurar</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td class="text-muted small">Nenhuma versão.</td></tr>{% endfor %}
+      </tbody></table>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">Como o cliente usa</h2>
+      <pre class="small mb-0" style="white-space:pre-wrap">sudo iscsiadm -m discovery -t sendtargets -p {{ servidor_ip }}
+sudo iscsiadm -m node -T {{ prefixo }}dados -p {{ servidor_ip }} --login
+lsblk          # aparece um disco novo (sdb)
+sudo iscsiadm -m node -T {{ prefixo }}dados -p {{ servidor_ip }} --logout</pre>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+      <h2 class="h6">Logs do tgt (últimas 24 h)</h2>
+      {% if logs_erro %}<div class="alert alert-danger small mb-0">✖ {{ logs_erro }}</div>{% else %}
+      <pre class="border rounded p-2 bg-dark text-light small mb-0" style="max-height:260px;overflow:auto;white-space:pre-wrap">{% for l in logs %}{% if l.alerta %}<span class="text-warning">⚠ {{ l.texto }}</span>{% else %}{{ l.texto }}{% endif %}
+{% empty %}(sem registros){% endfor %}</pre>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

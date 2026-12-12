@@ -176,6 +176,7 @@ CONSOLE_DNS_DIR = os.environ.get("CONSOLE_DNS_DIR", "/var/lib/bind/console")
 # --- DHCP (Kea DHCPv4) ---
 CONSOLE_DHCP_INTERFACE = os.environ.get("CONSOLE_DHCP_INTERFACE", "enp0s8")
 CONSOLE_DHCP_STAGE = "/var/lib/console-dhcp/kea-dhcp4.conf"
+CONSOLE_ISCSI_STAGE = "/var/lib/console-iscsi/console-n2.conf"
 
 # --- Laboratório virtual (agente no host físico) ---
 # Do Debian, o host é alcançado pela NAT do VirtualBox em 10.0.2.2.

@@ -21,6 +21,7 @@ UNIDADES = {
     "ssh": ("OpenSSH · SSH", 22, True),
     "named": ("BIND · DNS", 53, True),
     "kea-dhcp4-server": ("Kea · DHCP", None, True),
+    "tgt": ("tgt · iSCSI", 3260, False),
     "chrony": ("chrony · NTP", None, False),
 }
 IMPACTO = {
@@ -31,6 +32,7 @@ IMPACTO = {
     "ssh": "novos acessos SSH e a alteração de hostname deixam de funcionar (sessões abertas continuam; o console pode reativá-lo, pois não depende do SSH)",
     "named": "os clientes deixam de resolver nomes de empresa.test",
     "kea-dhcp4-server": "clientes novos ou renovando não recebem endereço (concessões ativas continuam valendo até expirar)",
+    "tgt": "os clientes perdem os discos iSCSI montados (escritas ficam presas até o serviço voltar)",
     "chrony": "os clientes deixam de sincronizar o relógio com o servidor",
 }
 _travas = {u: threading.Lock() for u in UNIDADES}

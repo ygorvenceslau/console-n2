@@ -3,10 +3,10 @@
 {% block conteudo %}
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
   <h1 class="h3 mb-0">Tempo · chrony (NTP)</h1>
-  <span class="badge text-bg-info">serviço exclusivo</span>
+  <span class="badge text-bg-secondary">serviço de apoio</span>
   <a class="btn btn-sm btn-outline-secondary ms-auto" href="{% url 'ntp' %}">⟳ Atualizar</a>
 </div>
-<p class="text-muted small">O Debian sincroniza o próprio relógio e serve a hora à rede 192.168.100.0/24 (porta 123/UDP, só na interface interna). O DHCP anuncia este servidor aos clientes (opção 42). Sem fontes externas, ele continua servindo como estrato 10 a partir do relógio local, para a rede não ficar sem referência.</p>
+<p class="text-muted small"><strong>Serviço de apoio, não é o incremento 4</strong> (a opção 6 da turma pertence a outro aluno; o exclusivo deste projeto é o iSCSI). Mantido porque o agente do laboratório recusa pedidos com relógio mais de 60 s fora. O Debian sincroniza o próprio relógio e serve a hora à rede 192.168.100.0/24 (porta 123/UDP, só na interface interna). O DHCP anuncia este servidor aos clientes (opção 42). Sem fontes externas, ele continua servindo como estrato 10 a partir do relógio local, para a rede não ficar sem referência.</p>
 
 {% if erro %}<div class="alert alert-danger">✖ {{ erro }}</div>{% endif %}
 

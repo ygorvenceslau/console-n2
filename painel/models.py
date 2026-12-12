@@ -215,3 +215,29 @@ class NtpTeste(models.Model):
 
     class Meta:
         ordering = ["-executado_em"]
+
+
+class IscsiVolume(models.Model):
+    """Volume exportado por iSCSI: um alvo próprio, um arquivo em /srv/iscsi e os clientes autorizados."""
+    nome = models.CharField(max_length=31, unique=True)
+    tamanho_mb = models.PositiveIntegerField()
+    clientes = models.JSONField(default=list)          # IQNs dos iniciadores autorizados
+    descricao = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+    def como_dict(self):
+        return {"nome": self.nome, "tamanho_mb": self.tamanho_mb, "clientes": list(self.clientes),
+                "descricao": self.descricao}
+
+
+class IscsiVersao(models.Model):
+    """Configuração do alvo iSCSI aplicada (lista de volumes), para consulta e restauração."""
+    criada_em = models.DateTimeField(auto_now_add=True)
+    autor = models.CharField(max_length=150, blank=True)
+    motivo = models.CharField(max_length=200)
+    volumes = models.JSONField()
+
+    class Meta:
+        ordering = ["-criada_em", "-pk"]

@@ -405,7 +405,7 @@ def logs(request):
 from .integracoes import metricas as metricas_int
 
 PAGINAS_SERVICO = {"apache2": "#http", "vsftpd": "arquivos", "postfix": "email", "dovecot": "email", "ssh": "ssh",
-                   "named": "dns", "kea-dhcp4-server": "dhcp", "chrony": "ntp"}
+                   "named": "dns", "kea-dhcp4-server": "dhcp", "tgt": "iscsi", "chrony": "ntp"}
 
 
 @perfil_requerido(*TODOS)
