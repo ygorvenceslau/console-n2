@@ -97,6 +97,7 @@ subindo. **O que continua manual:** instalação dos pacotes do sistema e dos he
 | Ubuntu sem IP | painel DHCP (concessões); `sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf`; `ss -lunp | grep :67` | restaurar versão do DHCP; `nmcli con up` no Ubuntu |
 | Instância parada em "iniciando" | painel DHCP mostra a concessão do MAC? `VBoxManage showvminfo LAB-…` | aguardar 300 s; depois Limpar e pedir de novo |
 | Laboratório: "agente não respondeu" | host: `systemctl --user status agente-vdi`; Debian: `curl -s -o /dev/null -w '%{http_code}' http://10.0.2.2:8765/saude` (401 = vivo, sem assinatura) | `systemctl --user restart agente-vdi`; Reconciliar |
+| Laboratório: "agente respondeu 401: instante inválido ou expirado" | Debian: `chronyc tracking` (linha *System time*) e `date` comparado com o host | relógio da VM atrasado mais de 60 s: `sudo chronyc makestep` (o `console-n2.conf` já tem `makestep 1 -1`); depois Reconciliar ou repetir a ação |
 | Tempo: estrato 10 | Tempo (NTP) → fontes inutilizáveis | Debian sem internet; serviço continua; verificar a NAT |
 | Ação de serviço "resultado desconhecido" | Serviços → Testar novamente | só repetir depois de conferir o estado |
 

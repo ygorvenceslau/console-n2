@@ -48,7 +48,7 @@ def ntp_teste(request):
         messages.error(request, str(e))
         return redirect("ntp")
     NtpTeste.objects.create(autor=request.user.get_username(), observacao=obs, **r)
-    det = (f"{desc}: {r['respondidas']} respondidas, {r['perdidas']} perdidas, p95 {r['p95_ms']} ms, "
+    det = (f"{desc}: {r['respondidas']} respondidas, {r['perdidas']} perdidas, p95 {r['p95_ms'] if r['p95_ms'] is not None else '—'} ms, "
            f"{r['vazao_qps']} consultas/s")
     situacao = "sucesso" if r["perdidas"] == 0 else "parcial"
     auditoria.registrar(request, "ntp", "teste de carga", situacao, det)
