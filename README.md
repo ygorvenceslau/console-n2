@@ -8,9 +8,10 @@ Console web que centraliza a operação dos serviços de rede de uma pequena emp
 (`empresa.test`) — aplicável a um laboratório como o do Campus Acopiara: serviços da N1
 (Apache, vsftpd, Postfix, Dovecot, OpenSSH), **DNS interno (BIND 9)**, **DHCP (Kea DHCPv4)**,
 **laboratório virtual sob demanda (VMs VirtualBox com acesso RDP)** e o serviço exclusivo
-**servidor de tempo (chrony/NTP)**, com **auditoria persistente** e controle de
+**armazenamento em blocos via iSCSI (tgt)** — opção 18 —, com **auditoria persistente** e controle de
 **iniciar / parar / reiniciar** serviços. Todas as operações usam os protocolos e ferramentas
-reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chronyc`, NTP).
+reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `tgt-admin`, iSCSI, NTP).
+O servidor de tempo (chrony) continua como **serviço de apoio** do laboratório, sem contar como incremento.
 
 ---
 
@@ -24,8 +25,9 @@ reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chrony
 | DNS interno gerenciado (registros, versões, restauração) | ✅ | `painel/integracoes/dns.py`, `deploy/dns/` |
 | DHCP gerenciado (concessões, reservas, parâmetros, restauração) | ✅ | `painel/integracoes/dhcp.py`, `deploy/dhcp/` |
 | Laboratório virtual sob demanda (perfil, cota, capacidade, progresso, RDP) | ✅ | `painel/lab_servico.py`, `deploy/vdi/` |
-| Serviço exclusivo: servidor de tempo (chrony) + experimento | ✅ | `painel/integracoes/ntp.py`, `deploy/ntp/` |
-| Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (13 testes) |
+| Serviço exclusivo (incremento 4): **blocos via iSCSI** + experimento | ✅ | [`docs/registro-servico-exclusivo.md`](docs/registro-servico-exclusivo.md), `painel/integracoes/iscsi.py`, `deploy/iscsi/` |
+| Servidor de tempo (chrony) — serviço de apoio, não avaliado como exclusivo | ✅ | `painel/integracoes/ntp.py`, `deploy/ntp/` |
+| Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (17 testes) |
 | Decisões arquiteturais (ADR) | ✅ | [`docs/adr/`](docs/adr/) |
 | Roteiro da apresentação (10 min) | ✅ | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) |
 | Evidências do projeto final (20 prints, 40–59 e 20–24) | ✅ | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
@@ -47,7 +49,7 @@ reais (HTTP, FTP, SMTP, IMAP, SSH, `rndc`, `kea-dhcp4 -t`, `VBoxManage`, `chrony
 | Acesso ao console a partir do host | encaminhamento NAT `127.0.0.1:8000 → Debian:8000` e `127.0.0.1:2222 → Debian:22` |
 | Agente do laboratório | no Fedora, `127.0.0.1:8765` (o Debian o alcança por `10.0.2.2:8765` pela NAT) |
 | Linguagem / framework | Python 3.13.5 · Django 6.1.3 · SQLite |
-| Serviços novos | BIND 9.20 · Kea DHCPv4 · chrony 4.6.1 · xrdp |
+| Serviços novos | BIND 9.20 · Kea DHCPv4 · tgt (iSCSI) · chrony 4.6.1 (apoio) · xrdp |
 | Interface | Templates Django + Bootstrap 5.3.3 + Chart.js 4.4.4 (servidos localmente) |
 
 **O que mudou desde a N1:** o Ubuntu deixou o IP fixo e passou a receber `192.168.100.20` por
@@ -71,7 +73,8 @@ flowchart LR
       SV["Apache :80 · vsftpd :21 · Postfix :25<br/>Dovecot :143 · SSH :22"]
       DNS["BIND :53 (empresa.test)"]
       DH["Kea DHCPv4 :67/udp"]
-      NT["chrony :123/udp"]
+      IS["tgt iSCSI :3260/tcp<br/>(exclusivo)"]
+      NT["chrony :123/udp (apoio)"]
     end
     U["UbuntuClient .20 (reserva)"]
     I["Instâncias LAB-* (faixa .100–.150)<br/>RDP :3389"]
@@ -79,7 +82,7 @@ flowchart LR
   NET(("Internet / NTP.br"))
   C -- "NAT 10.0.2.2:8765" --> AG
   VB -. "cria/liga/desliga" .-> I
-  U -- "HTTP :8000 · DNS · DHCP · NTP" --> D
+  U -- "HTTP :8000 · DNS · DHCP · NTP · iSCSI" --> D
   I -- "DHCP · DNS" --> D
   U -- "RDP :3389" --> I
   NT -- "NTP (via NAT)" --> NET
@@ -102,7 +105,7 @@ flowchart LR
   V --> S --> I
   V --> A --> DB
   S --> DB
-  I -- "sudo -n script fixo" --> H["Scripts em /usr/local/sbin<br/>console-dhcp · console-servico · console-ntp · console-hostname"]
+  I -- "sudo -n script fixo" --> H["Scripts em /usr/local/sbin<br/>console-dhcp · console-iscsi · console-servico · console-ntp · console-hostname"]
   I -- "rndc / dig" --> BIND["BIND"]
   I -- "HTTP + HMAC" --> AG["Agente no host"]
   I -- "protocolos da N1" --> N1["HTTP · FTP · SMTP · IMAP · SSH"]
@@ -120,7 +123,7 @@ prefixo `LAB-` criadas a partir da imagem-base cadastrada.
 | Backend | `painel/views*.py`, `painel/permissoes.py` | Sessão, perfis, autorização no servidor |
 | Domínio | `painel/dns_servico.py`, `dhcp_servico.py`, `lab_servico.py` | Regras, transações, versões, admissão |
 | Persistência | `painel/models.py` + `painel/migrations/` (0001–0006) | Dados da aplicação |
-| Integração | `painel/integracoes/` | `dns`, `dhcp`, `vdi`, `controle`, `ntp`, `metricas`, `ftp`, `correio`, `ssh`, `logs` |
+| Integração | `painel/integracoes/` | `dns`, `dhcp`, `vdi`, `iscsi`, `controle`, `ntp`, `metricas`, `ftp`, `correio`, `ssh`, `logs` |
 | Implantação | `deploy/` | Scripts de instalação, helpers privilegiados, sudoers, configs sanitizadas |
 
 **Dados:** a aplicação guarda **a intenção** (registros DNS, reservas e parâmetros DHCP,
@@ -132,7 +135,8 @@ Decisões registradas em [`docs/adr/`](docs/adr/):
 [0001 comunicação remota](docs/adr/0001-comunicacao-remota.md) ·
 [0002 DNS/DHCP](docs/adr/0002-dns-dhcp.md) ·
 [0003 provisionamento de VMs](docs/adr/0003-provisionamento-vms.md) ·
-[0004 serviço exclusivo](docs/adr/0004-servico-exclusivo-chrony.md).
+[0004 chrony (apoio)](docs/adr/0004-servico-exclusivo-chrony.md) ·
+[0005 serviço exclusivo iSCSI](docs/adr/0005-servico-exclusivo-iscsi.md).
 
 ---
 
@@ -145,7 +149,8 @@ Decisões registradas em [`docs/adr/`](docs/adr/):
 - **DNS (BIND 9):** registros A, CNAME, MX e TXT na zona `empresa.test`, com PTR opcional na zona reversa para registros A; validação com `named-checkzone`, troca atômica, `rndc reload` e conferência do serial com `dig`; histórico de versões e restauração.
 - **DHCP (Kea DHCPv4):** concessões reais lidas do Kea, reservas por MAC, faixa dinâmica e tempo de concessão; anuncia DNS, domínio e **servidor NTP** (opção 42); cada mudança é validada com `kea-dhcp4 -t` e, se o serviço não voltar, a configuração anterior é restaurada.
 - **Laboratório virtual:** perfis **Leve** (1 vCPU, 2 GB) e **Padrão** (2 vCPU, 3 GB); admissão com **cota** (operador 1, admin 2) e **capacidade** (5 GB, 3 vCPU, 2 instâncias); clone ligado com MAC e hostname únicos; progresso `solicitada → em criação → iniciando → disponível`, pronta só quando há concessão DHCP **e** a porta RDP responde; desligar, ligar, excluir e reconciliar com o inventário real do VirtualBox; repetição da mesma solicitação não cria VM duplicada.
-- **Tempo (chrony):** estado, referência, estrato, desvio, fontes, clientes atendidos, logs e **experimento de carga** com consultas NTP reais (resultados guardados para comparação).
+- **iSCSI — serviço exclusivo:** volumes exportados pelo `tgt` como discos de rede; autorizar e revogar clientes por IQN (só da rede interna), sessões ativas, versões com restauração, iniciar/parar/reiniciar o `tgt`, logs. O Ubuntu monta o volume como `/dev/sdb`.
+- **Tempo (chrony, serviço de apoio):** estado, referência, estrato, desvio, fontes, clientes atendidos, logs e **experimento de carga** com consultas NTP reais (resultados guardados para comparação).
 
 ### Funcionalidades da Parte 1 (preservadas)
 
@@ -172,7 +177,8 @@ A verificação é feita **no backend**. Ocultar um botão não é o controle: a
 | Enviar arquivo, enviar e-mail | ✔ | ✔ | ✖ |
 | Alterar hostname, DNS e DHCP | ✔ | ✖ | ✖ |
 | Iniciar / parar qualquer serviço | ✔ | ✖ | ✖ |
-| Reiniciar serviço não crítico (Apache, vsftpd, Postfix, Dovecot, chrony) | ✔ | ✔ | ✖ |
+| Reiniciar serviço não crítico (Apache, vsftpd, Postfix, Dovecot, tgt, chrony) | ✔ | ✔ | ✖ |
+| Criar/remover volumes iSCSI, autorizar/revogar clientes, restaurar versão | ✔ | ✖ | ✖ |
 | Reiniciar serviço crítico (SSH, BIND, Kea) | ✔ | ✖ | ✖ |
 | Solicitar e operar instâncias do laboratório | ✔ (cota 2) | ✔ (cota 1, só as próprias) | ✖ |
 | Executar o experimento NTP | ✔ | ✔ | ✖ |
@@ -276,6 +282,18 @@ bash deploy/ntp/instalar.sh          # chrony servindo 192.168.100.0/24 + DHCP a
 sudo bash deploy/ntp/cliente-ubuntu.sh
 ```
 
+### 7b. Serviço exclusivo iSCSI (Debian, `vboxuser`; depois Ubuntu)
+
+```bash
+bash deploy/iscsi/instalar.sh        # tgt, /srv/iscsi, helper console-iscsi, volume inicial "dados" (sem clientes)
+# no Ubuntu:
+sudo apt-get install -y open-iscsi && sudo cat /etc/iscsi/initiatorname.iscsi   # IQN a autorizar no painel
+```
+
+Depois: painel → iSCSI → Editar `dados` → colar o IQN → aplicar; no Ubuntu,
+`sudo iscsiadm -m discovery -t sendtargets -p 192.168.100.10` e `--login` (comandos na própria página).
+Experimento: `sudo bash deploy/iscsi/medir-cliente.sh` no Ubuntu com o volume montado em `/mnt/iscsi`.
+
 ### 8. Laboratório virtual (Fedora, seu usuário, sem sudo)
 
 ```bash
@@ -301,7 +319,25 @@ leitura do `chronyc`, limites e cálculo do experimento NTP contra um servidor N
 
 ---
 
-## Serviço exclusivo — servidor de tempo (chrony)
+## Serviço exclusivo — blocos via iSCSI (opção 18)
+
+Registro completo, hipótese, resultados e comparação: [`docs/registro-servico-exclusivo.md`](docs/registro-servico-exclusivo.md).
+
+| Cenário (fio, E/S direta, 10 s) | MB/s | IOPS | Latência média |
+|---|--:|--:|--:|
+| 4 KiB, fila 1 (escrita / leitura) | 37,2 / 37,7 | 9 088 / 9 212 | 0,105 ms |
+| 1 MiB, fila 1 (escrita / leitura) | 138,7 / 916,0 | 132 / 874 | 7,5 / 1,1 ms |
+| 4 KiB, fila 16 (escrita / leitura) | 80,7 / 78,8 | 19 708 / 19 238 | 0,80 ms |
+
+Blocos de 1 MiB: 3,7× (escrita) e 24× (leitura) a vazão de 4 KiB; fila 16 dobra a vazão em 4 KiB e
+multiplica a latência por 8. Acesso negado sem autorização, concedido pelo painel e revogado/restaurado
+por versão, com os dados preservados (evidências 60–65).
+
+## Serviço de apoio — servidor de tempo (chrony)
+
+> Implementado inicialmente como exclusivo; a opção 6 já tinha dono na turma, então passou a serviço de
+> apoio. Mantido porque o agente do laboratório recusa pedidos com relógio mais de 60 s fora e as VMs
+> atrasam minutos por hora ([ADR 0004](docs/adr/0004-servico-exclusivo-chrony.md)).
 
 **Utilidade empresarial:** relógios sincronizados são pré-requisito para logs comparáveis entre
 máquinas (investigação de incidentes, auditoria), validade de certificados e tickets, e
@@ -360,7 +396,7 @@ mede o servidor, não a rede.
 - Os protocolos legados da N1 continuam sem TLS e **restritos à rede interna isolada**.
 
 ---
-- Elevação de privilégio só por scripts fixos em `/usr/local/sbin` (`console-hostname`, `console-dhcp`, `console-servico`, `console-ntp`), cada um com lista fechada de ações e uma linha própria no `sudoers` (`NOPASSWD` apenas para aquele caminho).
+- Elevação de privilégio só por scripts fixos em `/usr/local/sbin` (`console-hostname`, `console-dhcp`, `console-iscsi`, `console-servico`, `console-ntp`), cada um com lista fechada de ações e uma linha própria no `sudoers` (`NOPASSWD` apenas para aquele caminho).
 - O agente do host só aceita requisições assinadas com o segredo do `.env` (nunca enviado ao navegador) e só opera VMs `LAB-*`.
 
 ---
@@ -384,9 +420,14 @@ mede o servidor, não a rede.
 - **HTTPS no console** não foi implementado: o console roda com `runserver` em HTTP, restrito à rede interna e à NAT local do host.
 - **Formulários de configuração** dos serviços da N1 (Apache, vsftpd, Postfix, Dovecot) não foram feitos; o console os opera (estado, iniciar/parar/reiniciar, testes, logs), mas não edita seus arquivos.
 - **Agente de recuperação de acesso SSH** não foi feito; a recuperação documentada é pelo console da VM no VirtualBox.
-- **Testes automatizados** cobrem controle de serviços, admissão do laboratório e NTP; DNS, DHCP e o provisionamento real foram validados por testes de integração com evidências.
+- **Testes automatizados** cobrem controle de serviços, admissão do laboratório, iSCSI e NTP; DNS, DHCP e o provisionamento real foram validados por testes de integração com evidências.
 - O laboratório depende do host físico ligado com o agente; com 15 GB de RAM, a capacidade foi limitada a 2 instâncias.
 - O experimento NTP mede o servidor a partir dele mesmo (sem carga de rede real).
+- **iSCSI sem CHAP**: o acesso depende do IQN declarado pelo cliente e da rede de origem; o `tgt` escuta em todas as interfaces (a NAT não recebe conexões de fora). Mudança na lista de um volume com sessão aberta vale para o próximo login.
+- O backend fala com o agente do laboratório pela **NAT do VirtualBox** (`10.0.2.2`), não por uma rede host-only dedicada como sugere o item 8.3.1.
+- A auditoria registra alterações, recusas e logins, **não consultas**; só o administrador acessa a auditoria (o operador não vê as próprias ações no painel).
+- Não há **limite de tentativas de login** além da auditoria das falhas.
+- O laboratório foi medido só com o perfil **Leve**; o perfil Padrão (2 vCPU/3 GB) não foi medido. A imagem-base é identificada pelo snapshot (`v2`), sem checksum registrado.
 
 ---
 
@@ -397,7 +438,8 @@ mede o servidor, não a rede.
 | [`docs/01-visao-requisitos.md`](docs/01-visao-requisitos.md) | problema, atores, escopo, requisitos com prioridade e situação, casos de uso, rastreabilidade (9.1) |
 | [`docs/02-infraestrutura.md`](docs/02-infraestrutura.md) | VMs, endereçamento, portas, topologia, dependências, mudanças desde a N1, migração para DHCP e reversão, recriação (9.2) |
 | [`docs/03-arquitetura-dados.md`](docs/03-arquitetura-dados.md) | componentes, implantação, fronteiras de confiança, modelo de dados, retenção, contrato das rotas e do agente, permissões, auditoria, segredos, recuperação (9.3) |
-| [`docs/adr/`](docs/adr/) | 4 decisões arquiteturais (9.3) |
+| [`docs/adr/`](docs/adr/) | 5 decisões arquiteturais (9.3) |
+| [`docs/registro-servico-exclusivo.md`](docs/registro-servico-exclusivo.md) | registro do incremento 4 (iSCSI), hipótese, experimento e comparação (8.4, 8.5, 14.3) |
 | [`docs/04-implementacao.md`](docs/04-implementacao.md) | código, arquivos instalados, usuários técnicos, unidades, parâmetros, laboratório (catálogo, cotas, estados, identidade, recuperação) (9.4) |
 | [`docs/05-testes-operacao.md`](docs/05-testes-operacao.md) | plano e resultados dos testes, implantação de clone limpo, versão/backup/retorno, manual operacional (9.5) |
 | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) | roteiro de 10 minutos (13) |

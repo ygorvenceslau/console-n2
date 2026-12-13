@@ -7,7 +7,7 @@ console-n2/
 ├── config/settings.py          parâmetros do console (lidos do .env com python-dotenv)
 ├── painel/
 │   ├── views.py                visão geral, serviços (e controle), FTP, e-mail, SSH, logs, API de métricas
-│   ├── views_dns.py · views_dhcp.py · views_lab.py · views_ntp.py    telas dos incrementos finais
+│   ├── views_dns.py · views_dhcp.py · views_lab.py · views_iscsi.py · views_ntp.py    telas dos incrementos finais
 │   ├── permissoes.py           perfis (administrador, operador, leitor) e decorador perfil_requerido
 │   ├── auditoria.py            registrar(), mascaramento, sinais de login/logout/falha
 │   ├── operacoes.py            operações recentes da sessão (painel lateral)
@@ -19,6 +19,7 @@ console-n2/
 │   │   ├── dhcp.py             validação, geração do kea-dhcp4.conf, leitura de concessões, helper
 │   │   ├── vdi.py              cliente HTTP do agente com HMAC; teste da porta RDP
 │   │   ├── controle.py         iniciar/parar/reiniciar com trava por serviço e conferência
+│   │   ├── iscsi.py            validação, geração da configuração do tgt, aplicação e leitura do tgt-admin -s
 │   │   ├── ntp.py              leitura do chronyc e experimento de carga NTP (RFC 5905)
 │   │   ├── metricas.py         psutil, systemctl show, teste de porta e HTTP
 │   │   ├── ftp.py · correio.py · ssh.py · logs.py     integrações da Parte 1
@@ -51,6 +52,11 @@ servidos localmente.
 | (aplicado) | `/etc/kea/kea-dhcp4.conf` | `root:_kea` 640 | configuração em uso (o anterior fica como `.anterior`) |
 | `deploy/servicos/console-servico` | `/usr/local/sbin/console-servico` | root 755 | `start|stop|restart` para 8 unidades fixas |
 | `deploy/servicos/sudoers-console-servico` | `/etc/sudoers.d/console-servico` | root 440 | `vboxuser` → só `console-servico` |
+| `deploy/iscsi/console-iscsi` | `/usr/local/sbin/console-iscsi` | root 755 | `estado` (tgt-admin -s) e `aplicar` (filtro de linhas, criação dos arquivos, troca com cópia `.anterior`, conferência no tgtd) |
+| `deploy/iscsi/sudoers-console-iscsi` | `/etc/sudoers.d/console-iscsi` | root 440 | `vboxuser` → só `console-iscsi` |
+| (gerado) candidato | `/var/lib/console-iscsi/console-n2.conf` | `vboxuser` | configuração preparada pelo console |
+| (aplicado) | `/etc/tgt/conf.d/console-n2.conf` | root 644 | alvos em uso (incluído por `/etc/tgt/targets.conf`) |
+| (dados) | `/srv/iscsi/<volume>.img` | root, diretório 750 | arquivo esparso de cada volume |
 | `deploy/ntp/console-n2.conf` | `/etc/chrony/conf.d/console-n2.conf` | root 644 | `allow`, `bindaddress`, `local stratum 10 orphan` |
 | `deploy/ntp/console-ntp` · `sudoers-console-ntp` | `/usr/local/sbin/` · `/etc/sudoers.d/` | root 755 / 440 | `chronyc tracking|sources|clients` somente leitura |
 | `deploy/vdi/agente/agente_vdi.py` | executado do clone no host | usuário do host | agente do laboratório |
@@ -72,7 +78,7 @@ servidos localmente.
 
 | Unidade | Máquina | Gerenciada pelo console? |
 |---|---|---|
-| `apache2`, `vsftpd`, `postfix`, `dovecot`, `chrony` | Debian | iniciar/parar (admin), reiniciar (admin e operador) |
+| `apache2`, `vsftpd`, `postfix`, `dovecot`, `tgt`, `chrony` | Debian | iniciar/parar (admin), reiniciar (admin e operador) |
 | `ssh`, `named`, `kea-dhcp4-server` | Debian | iniciar/parar/reiniciar só admin (críticos) |
 | `agente-vdi.service` (usuário) | Fedora | não; o console consulta a saúde |
 | `xrdp`, `lab-primeiro-boot.service` | instâncias | não; prontidão conferida pela porta 3389 |
@@ -159,7 +165,8 @@ usuário de cada passo. Resumo:
 | Controle de serviços | Debian / `vboxuser` | `bash deploy/servicos/instalar.sh` |
 | DNS | Debian / `vboxuser` | `bash deploy/dns/instalar.sh` |
 | DHCP | Debian / `vboxuser` | `bash deploy/dhcp/instalar.sh` |
-| Tempo | Debian / `vboxuser` e Ubuntu / sudo | `bash deploy/ntp/instalar.sh` · `sudo bash deploy/ntp/cliente-ubuntu.sh` |
+| iSCSI (exclusivo) | Debian / `vboxuser` e Ubuntu / sudo | `bash deploy/iscsi/instalar.sh` · `sudo apt-get install -y open-iscsi` |
+| Tempo (apoio) | Debian / `vboxuser` e Ubuntu / sudo | `bash deploy/ntp/instalar.sh` · `sudo bash deploy/ntp/cliente-ubuntu.sh` |
 | Imagem-base | dentro da base / sudo | `deploy/vdi/preparar-base.sh` |
 | Agente | Fedora / usuário, sem sudo | `bash deploy/vdi/agente/instalar-agente.sh` |
 | Catálogo | Debian / `vboxuser` | `python manage.py lab_catalogo` |

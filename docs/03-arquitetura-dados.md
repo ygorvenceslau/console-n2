@@ -10,16 +10,16 @@ flowchart LR
   subgraph CON["Console N2 — Django, processo do vboxuser"]
     direction TB
     MW["Sessão · CSRF · login_required"]
-    VW["Views<br/>views.py · views_dns · views_dhcp · views_lab · views_ntp"]
+    VW["Views<br/>views.py · views_dns · views_dhcp · views_iscsi · views_lab · views_ntp"]
     PM["permissoes.py<br/>perfil_requerido"]
     DOM["Domínio<br/>dns_servico · dhcp_servico · lab_servico"]
     AUD["auditoria.py"]
-    INT["Integrações<br/>dns · dhcp · vdi · controle · ntp<br/>metricas · ftp · correio · ssh · logs"]
+    INT["Integrações<br/>dns · dhcp · iscsi · vdi · controle · ntp<br/>metricas · ftp · correio · ssh · logs"]
     ORM[("SQLite")]
   end
   subgraph DEB["Debian (fora do processo)"]
     HLP["/usr/local/sbin/*<br/>via sudo -n"]
-    SRV["BIND · Kea · chrony · systemd<br/>Apache · vsftpd · Postfix · Dovecot · sshd"]
+    SRV["BIND · Kea · tgt · chrony · systemd<br/>Apache · vsftpd · Postfix · Dovecot · sshd"]
   end
   subgraph HST["Host Fedora"]
     AGT["agente_vdi.py"]
@@ -54,8 +54,8 @@ flowchart TB
   end
   subgraph D["Debian1 — vboxuser"]
     S2["~/console-n2 (git, tag entrega-final-n2)<br/>.venv · .env (600) · db.sqlite3<br/>python manage.py runserver 0.0.0.0:8000"]
-    S3["root: /usr/local/sbin/console-{hostname,dhcp,servico,ntp}<br/>/etc/sudoers.d/console-*"]
-    S4["bind9 · kea-dhcp4-server · chrony · apache2 · vsftpd · postfix · dovecot · ssh"]
+    S3["root: /usr/local/sbin/console-{hostname,dhcp,iscsi,servico,ntp}<br/>/etc/sudoers.d/console-*"]
+    S4["bind9 · kea-dhcp4-server · tgt · chrony · apache2 · vsftpd · postfix · dovecot · ssh"]
   end
   subgraph B["BASE-LINUX-v1 @ v2 → LAB-*"]
     S5["xrdp · XFCE · lab-primeiro-boot.service"]
@@ -133,6 +133,17 @@ erDiagram
     string nome UK
     string snapshot
   }
+  ISCSIVOLUME {
+    string nome UK
+    int tamanho_mb
+    json clientes
+    string descricao
+  }
+  ISCSIVERSAO {
+    json volumes
+    string motivo
+    string autor
+  }
   NTPTESTE {
     int consultas
     int concorrencia
@@ -154,7 +165,7 @@ para que uma versão continue restaurável mesmo depois que os registros mudarem
 | Estado operacional (concessões DHCP, estado das VMs, fontes do chrony) | `/var/lib/kea/kea-leases4.csv`, VirtualBox, `chronyd` | o próprio serviço; o console **lê**, não copia |
 
 **Migrações:** `0001` (contas de correio) · `0002` (hostname) · `0003` (DNS + auditoria) ·
-`0004` (DHCP) · `0005` (laboratório) · `0006` (NTP). Todas só **criam** tabelas: não há
+`0004` (DHCP) · `0005` (laboratório) · `0006` (NTP) · `0007` (iSCSI). Todas só **criam** tabelas: não há
 alteração destrutiva de colunas, o que permite voltar o código a uma versão anterior mantendo o banco.
 
 **Retenção:**
@@ -180,6 +191,7 @@ alteração destrutiva de colunas, o que permite voltar o código a uma versão 
 | `GET /laboratorio/` · `POST /laboratorio/solicitar/` | leitura todos; solicitar admin e operador | imagem, perfil, `operacao` (UUID gerado na página) | 302; recusa com motivo (cota, capacidade, perfil) |
 | `POST /laboratorio/<id>/<acao>/` | dono ou admin | `acao` ∈ desligar, iniciar, excluir, limpar, forcar | 302; recusa se o estado não permite; 403 a outro usuário |
 | `POST /laboratorio/reconciliar/` | admin | — | 302 + relatório |
+| `GET /iscsi/` · `POST /iscsi/salvar/` · `POST /iscsi/<id>/remover/` · `POST /iscsi/versao/<id>/restaurar/` | leitura todos; escrita admin | nome, tamanho_mb (64–2048, só na criação), clientes (IQN, um por linha, até 8), descricao | 302 sucesso; 400 com mensagem e configuração mantida; 403 |
 | `GET /ntp/` · `POST /ntp/teste/` | leitura todos; teste admin e operador | consultas ≤ 2000, concorrência ≤ 50, observação | 302; recusa acima dos limites |
 | `GET /api/metricas/` | todos | — | 200 JSON (CPU, memória, disco, serviços); usado a cada 5 s |
 
@@ -214,7 +226,8 @@ Cabeçalhos obrigatórios: `X-Instante` (epoch em segundos) e `X-Assinatura` =
 | FTP: enviar · E-mail: enviar/responder | ✔ | ✔ | ✖ |
 | SSH: alterar/restaurar hostname | ✔ | ✖ | ✖ |
 | Serviços: iniciar e parar | ✔ | ✖ | ✖ |
-| Serviços: reiniciar não crítico (apache2, vsftpd, postfix, dovecot, chrony) | ✔ | ✔ | ✖ |
+| Serviços: reiniciar não crítico (apache2, vsftpd, postfix, dovecot, tgt, chrony) | ✔ | ✔ | ✖ |
+| iSCSI: volumes, clientes e restauração | ✔ | ✖ | ✖ |
 | Serviços: reiniciar crítico (ssh, named, kea-dhcp4-server) | ✔ | ✖ | ✖ |
 | DNS e DHCP: alterar e restaurar | ✔ | ✖ | ✖ |
 | Laboratório: solicitar | ✔ (cota 2) | ✔ (cota 1) | ✖ |
@@ -261,4 +274,5 @@ Cabeçalhos obrigatórios: `X-Instante` (epoch em segundos) e `X-Assinatura` =
 | [0001](adr/0001-comunicacao-remota.md) | Comunicação remota: scripts fixos com sudo limitado e agente HTTP autenticado no host |
 | [0002](adr/0002-dns-dhcp.md) | DNS e DHCP: banco como fonte da verdade, geração completa e validação antes da troca |
 | [0003](adr/0003-provisionamento-vms.md) | Provisionamento: clone ligado de snapshot, acesso RDP, admissão com cota e capacidade |
-| [0004](adr/0004-servico-exclusivo-chrony.md) | Serviço exclusivo: chrony |
+| [0004](adr/0004-servico-exclusivo-chrony.md) | chrony: de exclusivo a serviço de apoio |
+| [0005](adr/0005-servico-exclusivo-iscsi.md) | Serviço exclusivo: blocos via iSCSI (tgt) |

@@ -29,13 +29,14 @@ arquivos à mão e lembrar comandos diferentes para cada serviço. Isso causa tr
 - Aplicar mudanças de DNS e DHCP **só depois de validadas**, com versão e retorno.
 - Entregar desktops sob demanda dentro de **cota** e **capacidade**, sem duplicar VMs.
 - Registrar **auditoria persistente** de alterações, recusas e logins.
-- Oferecer à rede uma **referência de hora** comum (serviço exclusivo).
+- Oferecer **discos de rede** gerenciados a clientes autorizados (serviço exclusivo, iSCSI).
+- Manter uma **referência de hora** comum (serviço de apoio, chrony).
 
 ## 1.4 Escopo e restrições
 
 **Dentro do escopo:** funcionalidades da Parte 1 (HTTP, FTP, e-mail, SSH, logs, métricas);
 iniciar/parar/reiniciar serviços; DNS (BIND 9); DHCP (Kea DHCPv4); laboratório virtual
-(VirtualBox + xrdp); servidor de tempo (chrony); auditoria.
+(VirtualBox + xrdp); serviço exclusivo **blocos via iSCSI** (tgt, opção 18); servidor de tempo (chrony) como serviço de apoio; auditoria.
 
 **Fora do escopo (limitações):** HTTPS no console; formulários para editar a configuração dos
 serviços da N1; agente de recuperação de acesso SSH; acesso ao desktop pelo navegador
@@ -72,9 +73,11 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 | RF-VDI-04 | Progresso e prontidão real | A | "disponível" só com concessão DHCP e porta 3389 respondendo | ✅ |
 | RF-VDI-05 | Desligar, ligar, excluir; só o dono ou admin | A | outro usuário recebe recusa; exclusão preserva base e VMs existentes | ✅ |
 | RF-VDI-06 | Reconciliar banco com o host | A | após falha do agente, estados voltam a corresponder ao VirtualBox | ✅ |
-| RF-EXT-01 | Servir hora à rede (chrony) | A | Ubuntu sincroniza só com o Debian | ✅ |
-| RF-EXT-02 | Mostrar estado, fontes, clientes e logs do chrony | A | página Tempo (NTP) | ✅ |
-| RF-EXT-03 | Experimento de carga com resultados guardados | A | tabela comparando execuções | ✅ |
+| RF-EXT-01 | Exportar volumes iSCSI e gerenciá-los pelo console (criar, remover, versões, restaurar) | A | volume aparece como disco no cliente autorizado; configuração inválida é recusada e a anterior continua | ✅ |
+| RF-EXT-02 | Autorizar e revogar clientes por IQN, só da rede interna | A | cliente fora da lista não descobre nem entra; revogado deixa de entrar; restaurar devolve o acesso | ✅ |
+| RF-EXT-03 | Mostrar sessões ativas, estado do alvo e logs; controlar o `tgt` | A | página iSCSI e Serviços | ✅ |
+| RF-EXT-04 | Experimento com hipótese, carga controlada e comparação | A | [registro](registro-servico-exclusivo.md): 6 cenários de fio, hipótese confirmada | ✅ |
+| RF-APO-01 | (apoio) Servir hora à rede (chrony) e mostrar estado, fontes, clientes e teste de carga | M | Ubuntu sincroniza só com o Debian | ✅ |
 
 ## 1.7 Requisitos não funcionais
 
@@ -88,7 +91,8 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 | RNF-CONF-01 | Mudança inválida não interrompe serviço | A | validação antes da troca; retorno automático no DHCP | ✅ |
 | RNF-CONF-02 | Timeout distinguido de falha | A | "resultado desconhecido: confira o estado antes de repetir" | ✅ |
 | RNF-DES-01 | Desktop pronto rapidamente | M | clone ligado; ~15 s no teste | ✅ |
-| RNF-DES-02 | NTP sem perdas sob carga | M | 2000 consultas × 50 sem perdas, p95 ≈ 1 ms | ✅ |
+| RNF-DES-02 | iSCSI com desempenho medido e explicado | M | 4 KiB fila 1: ~9 mil IOPS, 0,1 ms; fila 16: ~19,7 mil IOPS | ✅ |
+| RNF-DES-03 | (apoio) NTP sem perdas sob carga | B | 2000 consultas × 50 sem perdas, p95 ≈ 1 ms | ✅ |
 | RNF-OPE-01 | Instalação reproduzível | A | scripts `deploy/*/instalar.sh` e README por máquina/usuário | ✅ |
 | RNF-OPE-02 | Limites de entrada | A | upload 10 MB, logs até 200 linhas, NTP até 2000×50, corpo do agente 10 kB | ✅ |
 
@@ -130,7 +134,14 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 - **Falha:** sem permissão → 403 + auditoria; operação já em andamento no serviço → recusa; serviço não volta → resultado "falha" com a saída do systemd.
 - **Resultado:** serviço ativo e porta aberta.
 
-### UC-07 Experimento do servidor de tempo
+### UC-07 Autorizar um cliente iSCSI e revogar o acesso
+- **Ator:** administrador · **Pré-condição:** `tgt` ativo, volume criado, IQN do cliente conhecido (`/etc/iscsi/initiatorname.iscsi`).
+- **Fluxo principal:** iSCSI → Editar volume → informa o IQN → aplicar → o console gera a configuração, o helper confere linha a linha, aplica com `tgt-admin` e confirma que o disco está exportado → versão e auditoria → no cliente, `iscsiadm --login` mostra um disco novo.
+- **Revogação:** remover o IQN da lista → novos logins falham; sessão já aberta continua até o cliente sair (o painel avisa).
+- **Falha:** IQN mal formado, nome/tamanho inválidos ou limite de volumes → recusa sem tocar o servidor; `tgt` não exporta o disco → o helper volta à configuração anterior.
+- **Resultado:** só clientes autorizados da rede interna usam o volume; restaurar uma versão devolve o acesso com os dados intactos.
+
+### UC-07b (apoio) Experimento do servidor de tempo
 - **Ator:** operador ou administrador.
 - **Fluxo:** escolhe consultas e concorrência → backend envia pacotes NTP ao servidor → mede atraso, deslocamento, perdas e vazão → grava o resultado.
 - **Falha:** limites excedidos → recusa; chrony parado → todas as consultas perdidas, resultado "parcial" (serve de diagnóstico).
@@ -152,8 +163,9 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 | RF-DNS-02 | `dns_servico.restaurar` | T-DNS-02 | 44, 45 | idem |
 | RF-DHCP-01/03 | `integracoes/dhcp.py` | T-DHCP-01 | 46, 47 | idem |
 | RF-DHCP-02 | `dhcp_servico.py`, `deploy/dhcp/console-dhcp` | T-DHCP-02 | 48, 49 | idem |
-| RF-EXT-01/02 | `deploy/ntp/`, `integracoes/ntp.py` | T-EXT-01, `tests.NtpTest` | 21, 22, 23, 50 | idem |
-| RF-EXT-03 | `integracoes/ntp.teste_carga` | T-EXT-02 | 24, 51 | idem |
+| RF-EXT-01/02/03 | `integracoes/iscsi.py`, `iscsi_servico.py`, `deploy/iscsi/` | T-EXT-01, T-EXT-03, `tests.IscsiTest` | 60, 61, 62, 64, 65 | idem |
+| RF-EXT-04 | `deploy/iscsi/medir-cliente.sh` | T-EXT-02 | 63 | idem |
+| RF-APO-01 | `deploy/ntp/`, `integracoes/ntp.py` | T-APO-01/02, `tests.NtpTest` | 21–24, 50, 51 | idem |
 | RF-VDI-01/04 | `lab_servico.py`, `integracoes/vdi.py`, agente | T-VDI-01 | 52, 53 | idem |
 | RF-VDI-02/03 | `lab_servico.admitir` | T-VDI-02 | 54 | idem |
 | RF-VDI-06 | `lab_servico.reconciliar` | T-VDI-03 | 56 | idem |

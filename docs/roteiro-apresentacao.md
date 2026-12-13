@@ -9,7 +9,7 @@ Versão demonstrada: tag `entrega-final-n2`. Usuário da demonstração: `admin`
 3. Konsole, aba 2: mesma conexão, para comandos de conferência.
 4. Navegador do Fedora: `127.0.0.1:8000`, entrar como `admin`.
 5. **Laboratório:** deixar uma instância já **disponível** (reserva para o caso de a nova demorar).
-6. Ubuntu: terminal aberto (sem Firefox, para não travar a VM).
+6. Ubuntu: terminal aberto (sem Firefox, para não travar a VM); `sudo chronyc makestep` nas duas VMs; volume iSCSI **desconectado** (`umount` + `--logout`) para a demonstração.
 7. Conferir em **Serviços** que os 8 serviços estão ativos.
 
 ## Durante (10 minutos)
@@ -21,7 +21,7 @@ Versão demonstrada: tag `entrega-final-n2`. Usuário da demonstração: `admin`
 | 1:30–3:00 | **DNS** | DNS → criar `demo` tipo A `192.168.100.50` | Validação com `named-checkzone`, serial novo, versão guardada. No Ubuntu: `dig +short demo.empresa.test` → `192.168.100.50`. |
 | 3:00–3:30 | **DHCP** | DHCP | Concessões reais do Kea; reserva do Ubuntu (`.20`) e as concessões das VMs do laboratório; opção NTP anunciada. No Ubuntu: `ip -br a` mostra `.20`. |
 | 3:30–6:00 | **Laboratório virtual** | Laboratório virtual | Progresso da nova instância (estado, IP, hostname); cota e capacidade. Abrir RDP na instância disponível: `xfreerdp3 /v:IP /u:aluno /cert:ignore`. Mostrar `hostname` e `nproc` dentro dela. |
-| 6:00–8:00 | **Serviço exclusivo (chrony)** | Tempo (NTP) | Estrato 2 com NTP.br; Ubuntu como cliente. No Ubuntu: `chronyc -n sources` → `^* 192.168.100.10`. Rodar o teste 200×10 e mostrar a tabela com o 2000×50: 0 perdas, p95 ~1 ms, ~32 mil consultas/s. |
+| 6:00–8:00 | **Serviço exclusivo (iSCSI, opção 18)** | iSCSI | Volume `dados` e cliente autorizado; no Ubuntu: `lsblk` mostra `sdb` (iscsi) e `cat /mnt/iscsi/prova.txt`. Revogar o IQN (com o cliente desconectado) → `--login` falha; restaurar a versão → login volta e o arquivo continua. Resultado do experimento (fio): 1 MiB ≫ 4 KiB; fila 16 dobra a vazão em 4 KiB. Mencionar: chrony ficou como serviço de apoio (relógio das VMs). |
 | 8:00–9:00 | **Autorização e auditoria** | Serviços + Auditoria | Reiniciar Apache como admin (confirmação). Entrar como `operador1`: não tem Parar; SSH/DNS/DHCP sem Reiniciar. Mostrar na Auditoria os eventos e uma recusa. Recuperação: DHCP volta a configuração anterior se o Kea não reiniciar; DNS e DHCP restauram versões. |
 | 9:00–10:00 | Repositório e limites | GitHub | Tag `entrega-final-n2` e hash; ADRs; testes (`python manage.py test painel`); limitações: HTTPS, formulários de configuração da N1, agente de recuperação SSH. |
 

@@ -20,10 +20,10 @@ Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra sen
 | # | Teste | Ambiente | Ação | Resultado esperado | Arquivo |
 |:-:|---|---|---|---|---|
 | 20 | T-SRV / T-BASE | navegador do host, admin | Serviços → Reiniciar Apache | "Confirmado no servidor … porta aberta"; 8 serviços ativos | `20-servicos-reiniciar-apache.png` ✅ |
-| 21 | T-EXT-01 | navegador, admin | Tempo (NTP) | chrony ativo, referência NTP.br, estrato 2 | `21-ntp-servidor.png` ✅ |
-| 22 | T-EXT-01 | Ubuntu, terminal | `chronyc -n sources` | única fonte `^* 192.168.100.10` | `22-ntp-ubuntu-sincronizado.png` ✅ |
-| 23 | T-EXT-01 | navegador | Tempo → Clientes | `192.168.100.20` listado, 0 descartadas | `23-ntp-clientes.png` ✅ |
-| 24 | T-EXT-02 | navegador, admin | experimento 200×10 e 2000×50 | 0 perdas; p95 0,41 e 1,14 ms | `24-ntp-experimento.png` ✅ |
+| 21 | T-APO-01 (chrony, apoio) | navegador, admin | Tempo (NTP) | chrony ativo, referência NTP.br, estrato 2 | `21-ntp-servidor.png` ✅ |
+| 22 | T-APO-01 (chrony, apoio) | Ubuntu, terminal | `chronyc -n sources` | única fonte `^* 192.168.100.10` | `22-ntp-ubuntu-sincronizado.png` ✅ |
+| 23 | T-APO-01 (chrony, apoio) | navegador | Tempo → Clientes | `192.168.100.20` listado, 0 descartadas | `23-ntp-clientes.png` ✅ |
+| 24 | T-APO-02 (chrony, apoio) | navegador, admin | experimento 200×10 e 2000×50 | 0 perdas; p95 0,41 e 1,14 ms | `24-ntp-experimento.png` ✅ |
 | 40 | T-DEP | Debian, `vboxuser` | clone limpo, `pip install`, `migrate`, `check`, `test`, `curl` login | 13 testes OK; HTTP 200 | `40-dep-clone-limpo.png` ✅ |
 | 41 | T-BASE | Ubuntu | `curl` no site por nome | `200` | `41-base-http-ubuntu.png` ✅ |
 | 42 | T-DNS-01 | navegador, admin | DNS → criar `demo` A `192.168.100.50` | registro na tabela, versão nova com serial | `42-dns-criar.png` ✅ |
@@ -34,8 +34,8 @@ Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra sen
 | 47 | T-DHCP-01 | navegador | DHCP → Concessões e Reservas | concessão ativa do MAC `08:00:27:8a:d9:12` com selo "reserva" | `47-dhcp-painel.png` ✅ |
 | 48 | T-DHCP-02 | Debian + Ubuntu | `tcpdump` na `enp0s8` enquanto o Ubuntu reconecta | renovação (Request → resposta); depois de apagar a concessão no cliente: Request do endereço antigo → **NACK** do Kea → Discover → Offer do `.20` | `48-dhcp-tcpdump.png` ✅ |
 | 49 | T-DHCP-02 | navegador | reserva de `192.168.100.20` para outro MAC | "já está reservado" e Kea ativo | `49-dhcp-conflito.png` ✅ |
-| 50 | T-EXT-01 | navegador | Serviços → Reiniciar chrony | confirmado; evento na auditoria | `50-ntp-reiniciar.png` ✅ |
-| 51 | T-EXT-02 | navegador + Ubuntu | Parar chrony → teste 50×5 → Iniciar → reteste | 50 perdas (parcial) e depois 0 perdas | `51-ntp-falha-recuperacao.png` ✅ |
+| 50 | T-APO-01 (chrony, apoio) | navegador | Serviços → Reiniciar chrony | confirmado; evento na auditoria | `50-ntp-reiniciar.png` ✅ |
+| 51 | T-APO-02 (chrony, apoio) | navegador + Ubuntu | Parar chrony → teste 50×5 → Iniciar → reteste | 50 perdas (parcial) e depois 0 perdas | `51-ntp-falha-recuperacao.png` ✅ |
 | 52 | T-VDI-01 | navegador, admin | Laboratório → Leve → Solicitar | instância disponível com IP, hostname e tempo | `52-vdi-disponivel.png` ✅ |
 | 53 | T-VDI-01 | sessão RDP | `hostnamectl`, `nproc`, `free -h`, `ip -br address`, `systemctl is-active xrdp`, `ss -lnt` | hostname `lab-…`, 1 vCPU, ~2 GB, xrdp ativo | `53-vdi-rdp.png` ✅ |
 | 54 | T-VDI-02 | navegador (admin, cota 2/2) + host | pedir mais uma instância; `VBoxManage list vms` | "Cota atingida: seu perfil permite 2 instância(s)"; nenhuma VM nova no host | `54-vdi-cota.png` ✅ |
@@ -44,8 +44,14 @@ Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra sen
 | 57 | T-VDI-04 / T-SEG | navegador (operador1) | Serviços e Laboratório como operador | Reiniciar só nos não críticos, nenhum Parar; só "Minhas instâncias" (as do admin não aparecem). A recusa ao operar instância alheia é coberta por `AdmissaoLabTest` | `57-vdi-outro-usuario.png` ✅ |
 | 58 | T-VDI-04 | host | `VBoxManage list vms` após excluir | base, Debian1, UbuntuClient intactos | `58-vdi-exclusao.png` ✅ |
 | 59 | infraestrutura | host | `lscpu`, `free -h`, `VBoxManage --version`, `showvminfo` (CPU/RAM) | i5-12450HX, 12 CPUs, 15 GiB; VirtualBox 7.2.22; Debian1 1 vCPU/2048 MB; UbuntuClient 1 vCPU/6000 MB | `59-host-inventario.png` ✅ |
+| 60 | T-EXT-01 | Ubuntu | `iscsiadm -m discovery` e `--login` antes de autorizar | "No portals found" / "No records found": acesso negado | `60-iscsi-negado.png` ✅ |
+| 61 | T-EXT-01 | navegador, admin | iSCSI: volume `dados` com o IQN do Ubuntu; sessões | IQN autorizado, 1 sessão de `192.168.100.20`, versões | `61-iscsi-autorizado-sessao.png` ✅ |
+| 62 | T-EXT-01 | Ubuntu | `lsblk`; `mkfs.ext4`, `mount`, gravar `prova.txt`, `df` | `sdb 512M iscsi VIRTUAL-DISK`; 488M montado em `/mnt/iscsi` | `62-iscsi-disco-no-ubuntu.png` ✅ |
+| 63 | T-EXT-02 | Ubuntu | `sudo bash medir-cliente.sh` (fio) | 6 cenários: 4K f1 37 MB/s; 1M f1 139/916 MB/s; 4K f16 80 MB/s | `63-iscsi-experimento-fio.png` ✅ |
+| 64 | T-EXT-03 | Ubuntu + navegador | `umount`/`--logout`; remover o IQN no painel; `--login` | versão "-iqn…" em uso; login "non-retryable iSCSI login failure" | `64-iscsi-revogado.png` ✅ |
+| 65 | T-EXT-03 | navegador + Ubuntu | restaurar a versão "+iqn…"; `--login`, `mount`, `cat prova.txt` | versão restaurada em uso, IQN de volta; login ok; `prova.txt` de 12/12 intacto | `65-iscsi-restaurado.png` ✅ |
 
-Todas as evidências foram capturadas em 11 e 12/12/2026.
+Todas as evidências foram capturadas entre 08 e 13/12/2026. As evidências 21–24, 50 e 51 são do chrony, mantido como **serviço de apoio**; o serviço exclusivo (incremento 4) é o iSCSI (60–65, [registro](registro-servico-exclusivo.md)).
 
 **Observações da sessão de 11/12:** o perfil de rede do Ubuntu mantém o nome antigo `lab1-fixo`, mas está em `ipv4.method auto` sem endereço nem DNS gravados — o `.20`, o DNS e o NTP vêm do DHCP (evidência 46). O Ubuntu tem uma segunda placa NAT (`enp0s8`, `10.0.3.15`) usada só para internet.
 

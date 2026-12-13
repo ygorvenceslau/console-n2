@@ -39,7 +39,8 @@ VirtualBox 7.2.22. Os valores efetivos de cada VM estão na evidência 59 (`VBox
 | OpenSSH | 22/tcp | Debian | `AllowUsers vboxuser administrador console-ssh@192.168.100.10`; host pela NAT `127.0.0.1:2222` |
 | BIND | 53/udp+tcp | `127.0.0.1`, `192.168.100.10` | só `127.0.0.1` e `192.168.100.0/24` (sem recursão aberta) |
 | Kea DHCPv4 | 67/udp | `enp0s8` | rede interna (nunca a NAT) |
-| chrony | 123/udp | `192.168.100.10` | `allow 192.168.100.0/24` |
+| tgt (iSCSI, exclusivo) | 3260/tcp | todas as interfaces do Debian | por volume: rede `192.168.100.0/24` **e** IQN autorizado |
+| chrony (apoio) | 123/udp | `192.168.100.10` | `allow 192.168.100.0/24` |
 | xrdp (instâncias) | 3389/tcp | instância | rede interna |
 | Agente do laboratório | 8765/tcp | `127.0.0.1` no host | só o Debian, via NAT `10.0.2.2:8765` (chega como origem `127.0.0.1`), com HMAC |
 
@@ -59,7 +60,7 @@ flowchart TB
   subgraph NAT["NAT do Debian 10.0.2.0/24"]
   end
   subgraph LAB["Rede interna lab1 192.168.100.0/24"]
-    D["Debian1 .10<br/>console :8000 · HTTP :80 · FTP :21<br/>SMTP :25 · IMAP :143 · SSH :22<br/>DNS :53 · DHCP :67 · NTP :123"]
+    D["Debian1 .10<br/>console :8000 · HTTP :80 · FTP :21<br/>SMTP :25 · IMAP :143 · SSH :22<br/>DNS :53 · DHCP :67 · NTP :123<br/>iSCSI :3260"]
     U["UbuntuClient .20"]
     I1["LAB-… .1xx<br/>RDP :3389"]
   end
@@ -68,7 +69,7 @@ flowchart TB
   D -- "10.0.2.2:8765 HMAC" --> AG
   D -- "NAT" --> INTERNET
   VBM -. "clona / liga / desliga / exclui" .-> I1
-  U -- "DHCP 67/68 · DNS 53 · NTP 123 · HTTP 8000" --> D
+  U -- "DHCP 67/68 · DNS 53 · NTP 123 · HTTP 8000 · iSCSI 3260" --> D
   I1 -- "DHCP · DNS" --> D
   U -- "RDP 3389" --> I1
 ```
@@ -81,6 +82,7 @@ flowchart TB
 | Ubuntu | Kea (endereço), BIND (nomes), chrony (hora) | sem DHCP fica sem IP após a concessão vencer (1 h) |
 | Console: páginas DNS/DHCP/NTP | BIND/`rndc`, Kea + helper, chrony + helper | página mostra o erro, sem travar o resto |
 | Console: laboratório | agente acessível pela NAT | solicitações vão para "falha"; reconciliação resolve depois |
+| Disco iSCSI no Ubuntu (`/dev/sdb`) | `tgt` ativo, IQN autorizado | escritas ficam presas até o serviço voltar; revogado não entra de novo |
 | chrony (estrato 2) | internet pela NAT | cai para estrato 10 (relógio local), continua servindo |
 | Site `site.empresa.test` no cliente | BIND | o IP continua acessível diretamente |
 
@@ -92,7 +94,8 @@ flowchart TB
 | DNS do Ubuntu | sem DNS interno | BIND do Debian, zona `empresa.test` |
 | Hora do Ubuntu | servidores da Ubuntu na internet | só o Debian (`server 192.168.100.10 iburst`) |
 | Rede interna | `lab` | `lab1` (mesma faixa) |
-| Debian | serviços da N1 | + BIND, Kea, chrony, helpers em `/usr/local/sbin` |
+| Debian | serviços da N1 | + BIND, Kea, tgt (iSCSI), chrony, helpers em `/usr/local/sbin`, volumes em `/srv/iscsi` |
+| Ubuntu | — | + `open-iscsi` (IQN `iqn.2004-10.com.ubuntu:01:b4cf392426e4`), volume `dados` em `/mnt/iscsi` quando conectado |
 | Novas VMs | — | BASE-LINUX-v1 e instâncias `LAB-*` |
 | Preservado | Apache, vsftpd, Postfix, Dovecot, OpenSSH e seus testes | sem mudança de configuração |
 

@@ -1,6 +1,8 @@
-# ADR 0004 — Serviço exclusivo: servidor de tempo (chrony)
+# ADR 0004 — Servidor de tempo (chrony): de serviço exclusivo a serviço de apoio
 
-**Situação:** aceita · **Data:** 12/2026
+**Situação:** substituída como incremento 4 pela [ADR 0005](0005-servico-exclusivo-iscsi.md) em 12/12/2026; mantida como serviço de apoio
+
+> **Atualização (12/12):** a opção 6 da lista já pertencia a outro aluno, então o incremento 4 passou a ser o iSCSI. O chrony continua instalado como **serviço de apoio**, não avaliado como exclusivo: o relógio das VMs atrasou 14 e depois 33 minutos, e o agente do laboratório recusou pedidos (janela de 60 s). Foram acrescentados `makestep 1 -1` e consulta a cada 16–64 s.
 
 ## Contexto
 O enunciado pede um serviço exclusivo com utilidade empresarial, operação pelo console e um

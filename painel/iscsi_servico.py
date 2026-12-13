@@ -1,5 +1,6 @@
 """Regras do módulo iSCSI: volumes e clientes autorizados, com versão e restauração."""
 from django.db import transaction
+from django.utils import timezone
 
 from .integracoes import iscsi as iscsi_int
 from .models import IscsiVersao, IscsiVolume
@@ -52,7 +53,7 @@ def restaurar(versao_id, autor):
     with transaction.atomic():
         IscsiVolume.objects.select_for_update().all()
         v = IscsiVersao.objects.get(pk=versao_id)
-        saida = _publicar(list(v.volumes), autor, f"restaurar versão de {v.criada_em:%d/%m %H:%M:%S}")
+        saida = _publicar(list(v.volumes), autor, f"restaurar versão de {timezone.localtime(v.criada_em):%d/%m %H:%M:%S}")
         _gravar(list(v.volumes))
     return v, saida
 
