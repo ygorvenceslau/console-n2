@@ -1,6 +1,6 @@
 # Roteiro da apresentação — até 10 minutos
 
-Versão demonstrada: tag `entrega-final-n2`. Usuário da demonstração: `admin` (e `operador1` / `leitor1` para autorização).
+Versão demonstrada: tag `entrega-final-n2-r2`. Usuário da demonstração: `admin` (e `operador1` / `leitor1` para autorização).
 
 ## Antes de começar (fora dos 10 minutos)
 
@@ -23,7 +23,7 @@ Versão demonstrada: tag `entrega-final-n2`. Usuário da demonstração: `admin`
 | 3:30–6:00 | **Laboratório virtual** | Laboratório virtual | Progresso da nova instância (estado, IP, hostname); cota e capacidade. Abrir RDP na instância disponível: `xfreerdp3 /v:IP /u:aluno /cert:ignore`. Mostrar `hostname` e `nproc` dentro dela. |
 | 6:00–8:00 | **Serviço exclusivo (iSCSI, opção 18)** | iSCSI | Volume `dados` e cliente autorizado; no Ubuntu: `lsblk` mostra `sdb` (iscsi) e `cat /mnt/iscsi/prova.txt`. Revogar o IQN (com o cliente desconectado) → `--login` falha; restaurar a versão → login volta e o arquivo continua. Resultado do experimento (fio): 1 MiB ≫ 4 KiB; fila 16 dobra a vazão em 4 KiB. Mencionar: chrony ficou como serviço de apoio (relógio das VMs). |
 | 8:00–9:00 | **Autorização e auditoria** | Serviços + Auditoria | Reiniciar Apache como admin (confirmação). Entrar como `operador1`: não tem Parar; SSH/DNS/DHCP sem Reiniciar. Mostrar na Auditoria os eventos e uma recusa. Recuperação: DHCP volta a configuração anterior se o Kea não reiniciar; DNS e DHCP restauram versões. |
-| 9:00–10:00 | Repositório e limites | GitHub | Tag `entrega-final-n2` e hash; ADRs; testes (`python manage.py test painel`); limitações: HTTPS, formulários de configuração da N1, agente de recuperação SSH. |
+| 9:00–10:00 | Repositório e limites | GitHub | Tag `entrega-final-n2-r2` e hash; ADRs; testes (`python manage.py test painel`); limitações: HTTPS, formulários de configuração da N1, agente de recuperação SSH. |
 
 ## Se algo der errado
 

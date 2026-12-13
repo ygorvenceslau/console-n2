@@ -53,7 +53,7 @@ flowchart TB
     S1["systemd --user: agente-vdi.service<br/>~/console-n2-agente/deploy/vdi/agente/agente_vdi.py<br/>~/.config/console-n2/agente.env (600)"]
   end
   subgraph D["Debian1 — vboxuser"]
-    S2["~/console-n2 (git, tag entrega-final-n2)<br/>.venv · .env (600) · db.sqlite3<br/>python manage.py runserver 0.0.0.0:8000"]
+    S2["~/console-n2 (git, tag entrega-final-n2-r2)<br/>.venv · .env (600) · db.sqlite3<br/>python manage.py runserver 0.0.0.0:8000"]
     S3["root: /usr/local/sbin/console-{hostname,dhcp,iscsi,servico,ntp}<br/>/etc/sudoers.d/console-*"]
     S4["bind9 · kea-dhcp4-server · tgt · chrony · apache2 · vsftpd · postfix · dovecot · ssh"]
   end

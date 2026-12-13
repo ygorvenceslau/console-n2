@@ -1,6 +1,6 @@
 # 1. Visão, requisitos e rastreabilidade (seção 9.1)
 
-Versão: tag `entrega-final-n2` · Aluno: Ygor Venceslau
+Versão: tag `entrega-final-n2-r2` · Aluno: Ygor Venceslau
 
 ## 1.1 Problema
 
@@ -161,7 +161,7 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 
 | Requisito | Componente | Teste | Evidência | Versão |
 |---|---|---|---|---|
-| RF-BASE-01 | `integracoes/{metricas,ftp,correio,ssh}.py` | T-BASE | 41 + ficha da Parte 1 | `entrega-final-n2` |
+| RF-BASE-01 | `integracoes/{metricas,ftp,correio,ssh}.py` | T-BASE | 41 + ficha da Parte 1 | `entrega-final-n2-r2` |
 | RF-SRV-01/02 | `integracoes/controle.py`, `deploy/servicos/` | T-SRV, `tests.ControleServicosTest` | 20 | idem |
 | RF-AUD-01/02 | `auditoria.py`, `seguranca.py`, `views_auditoria.py` | T-AUD, `tests.SegurancaTest` | 55, 67 | idem |
 | RF-SRV-03 | `integracoes/controle.py` (helper local) | T-SSH | 66 | idem |

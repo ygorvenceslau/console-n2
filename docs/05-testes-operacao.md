@@ -3,7 +3,7 @@
 ## 5.1 Plano e resultados dos testes
 
 Ambiente de todos os testes: host Fedora 44 + VirtualBox 7.2.22, Debian1 `192.168.100.10`,
-UbuntuClient `192.168.100.20`, versão `entrega-final-n2`. As evidências estão em
+UbuntuClient `192.168.100.20`, versão `entrega-final-n2-r2`. As evidências estão em
 `docs/evidencias/` e descritas em [`ficha-projeto-final.md`](ficha-projeto-final.md).
 
 ### Testes automatizados
@@ -35,13 +35,13 @@ Usam *mocks* para isolar systemd, chrony e o agente; **não substituem** os test
 | T-EXT-03 | RF-EXT-02 | cliente conectado | Ubuntu: `umount` e `--logout`; painel: remover o IQN; Ubuntu: `--login`; painel: restaurar a versão com o IQN; Ubuntu: `--login`, `mount`, `cat prova.txt` | login negado após a revogação; após restaurar, login ok e dados intactos | "non-retryable iSCSI login failure"; depois "Login … successful" e `prova.txt` de 12/12 intacto (13/12) | 64, 65 |
 | T-APO-01 | RF-APO-01 | chrony ativo nos dois | Tempo (NTP): estado, fontes, clientes; Ubuntu `chronyc -n sources` e `chronyc tracking`; Serviços → Reiniciar chrony; Auditoria | Debian estrato 2 com NTP.br; Ubuntu `^* 192.168.100.10`; cliente `.20` listado; reinício confirmado e auditado | reiniciar chrony confirmado em 0,1 s (12/12); estrato 2, Ubuntu `^*`, −22 µs (08/12) | 21, 22, 23, 50 |
 | T-APO-02 | RF-APO-01 | chrony ativo | **falha controlada:** Serviços → Parar chrony; Tempo → teste 50×5 (diagnóstico: todas perdidas, resultado parcial); Serviços → Iniciar chrony; reteste 50×5; Ubuntu `chronyc -n sources` | com o serviço parado 50 perdas e evento "parcial"; após iniciar, 0 perdas e Ubuntu volta a `^*` | parado: 50 perdidas e "Cannot talk to daemon"; iniciado: 0 perdas, p95 0,149 ms; carga 2000×50 sem perdas (08 e 12/12) | 24, 51 |
-| T-VDI-01 | RF-VDI-01/04 | agente ativo; capacidade livre | Laboratório → perfil Leve → Solicitar; acompanhar; `xfreerdp3 /v:IP /u:aluno /cert:ignore`; na sessão: `hostnamectl`, `nproc`, `free -h`, `ip -br address`, `systemctl is-active xrdp`, `ss -lnt` | instância própria (UUID, dono), 1 vCPU / ~2 GB, hostname `lab-…` diferente do cliente, xrdp ativo em 3389 | `LAB-admin-68babe` disponível em 15 s, `.100`, `lab-2dd1d6`, 1 vCPU, 1,6 GiB, xrdp ativo em 3389 (12/12) | 52, 53 |
+| T-VDI-01 | RF-VDI-01/04 | agente ativo; capacidade livre | Laboratório → perfil Leve → Solicitar; acompanhar; `xfreerdp3 /v:IP /u:aluno /cert:ignore`; na sessão: `hostnamectl`, `nproc`, `free -h`, `ip -br address`, `systemctl is-active xrdp`, `ss -lnt` Repetir com o perfil **Padrão** e comparar. | instância própria (UUID, dono), 1 vCPU / ~2 GB, hostname `lab-…` diferente do cliente, xrdp ativo em 3389 | Leve: disponível em 15 s, `.100`, `lab-2dd1d6`, 1 vCPU, 1,6 GiB (12/12) · **Padrão**: disponível em 15 s, `lab-7b6f0e`, 2 vCPU, 2,6 GiB; memória livre do host 4005 → 5090 MB ao excluir (≈1,1 GB consumidos de 3 GB atribuídos) (13/12) | 52, 53, 69 |
 | T-VDI-02 | RF-VDI-02/03 | admin com 2 instâncias (cota 2) | admin pede mais uma; Fedora `VBoxManage list vms` antes e depois | recusas "Cota atingida" / "Sem capacidade" sem VM nova no host (a repetição do mesmo pedido é coberta por `AdmissaoLabTest`) | "Cota atingida: seu perfil permite 2 instância(s)"; nenhuma VM nova no host (12/12) | 54 |
 | T-VDI-03 | RF-VDI-06 | 1 instância disponível | Fedora: `systemctl --user stop agente-vdi`; no painel excluir a instância (falha com motivo, VM intacta); `systemctl --user start agente-vdi`; Reconciliar | erro explícito com o agente parado; após reconciliar, estado igual ao do VirtualBox, auditoria preservada | agente parado → "Connection refused", instância em falha sem tocar a VM; religado + Reconciliar → disponível (12/12) | 56 |
 | T-VDI-04 | RF-VDI-05 | instância do admin | operador1 abre o Laboratório (só vê as próprias; a recusa direta é coberta por `AdmissaoLabTest`); admin exclui; Fedora `VBoxManage list vms` | recusa "Apenas o dono…" auditada; exclusão remove só a `LAB-*`; base, Debian1 e UbuntuClient continuam | operador vê só as próprias instâncias; exclusão removeu só a `LAB-*`, base e VMs intactas (12/12) | 57, 58 |
-| T-SEG | RNF-SEG-02 | operador1 (leitor1 na Parte 1) | operador1 abre Serviços, DNS, SSH e Laboratório; testes automatizados de 403; Auditoria com `recusado` | backend recusa e registra sem expor segredos | operador sem Parar e sem Reiniciar nos críticos; DNS e hostname só consulta (12/12) | 15, 57 |
-| T-SSH | RF-SRV-03 | admin; sessões SSH já abertas (abas do Konsole) | Serviços → Parar SSH → Acesso SSH (indisponível) → Serviços → Iniciar SSH → Acesso SSH | painel continua respondendo com o SSH parado; SSH volta pelo próprio painel | ver evidência 66 | 66 |
-| T-AUD | RF-AUD-01 | operações acima feitas | Sair, entrar de novo, abrir Auditoria, filtrar por `recusado` e buscar uma correlação | trilha consultável após nova sessão, com login/logout e resultados | 71 eventos; login/logout, sequência da instância com a mesma correlação; 3 recusas (dns, dhcp, laboratório) (12/12) | 55 |
+| T-SEG | RNF-SEG-02 | operador1 (leitor1 na Parte 1) | operador1 abre Serviços, DNS, SSH e Laboratório; testes automatizados de 403; Auditoria com `recusado` | backend recusa e registra sem expor segredos | operador sem Parar e sem Reiniciar nos críticos; DNS e hostname só consulta (12/12); leitor1 bloqueado após 5 falhas mesmo com a senha certa, com auditoria (13/12) | 15, 57, 68 |
+| T-SSH | RF-SRV-03 | admin; sessões SSH já abertas (abas do Konsole) | Serviços → Parar SSH → Acesso SSH (indisponível) → Serviços → Iniciar SSH → Acesso SSH | painel continua respondendo com o SSH parado; SSH volta pelo próprio painel | "Parar ssh: active → inactive; porta fechada"; Acesso SSH "Não foi possível conectar"; "Iniciar ssh: inactive → active em 0,1 s; porta aberta"; Acesso SSH volta com identidade verificada; abas SSH abertas não caíram (13/12) | 66 |
+| T-AUD | RF-AUD-01 | operações acima feitas | Sair, entrar de novo, abrir Auditoria, filtrar por `recusado` e buscar uma correlação | trilha consultável após nova sessão, com login/logout e resultados | 71 eventos; login/logout, sequência da instância com a mesma correlação; 3 recusas (12/12); página Auditoria do operador1 mostra só os próprios logins e consultas (13/12) | 55, 67 |
 | T-DEP | RNF-OPE-01 | Debian com internet pela NAT | clone limpo em `/tmp` (5.2) até o teste de saúde | dependências, migrações e testes reproduzidos | clone limpo: `check` sem problemas, 13 testes OK, login HTTP 200 (11/12) | 40 |
 
 Todos os testes foram executados em 08, 11 e 12/12/2026; cada resultado está no print indicado.
@@ -51,7 +51,7 @@ Todos os testes foram executados em 08, 11 e 12/12/2026; cada resultado está no
 No Debian, como `vboxuser`, **sem tocar na instalação em uso**:
 
 ```bash
-cd /tmp && rm -rf limpo && git clone --branch entrega-final-n2 https://github.com/ygorvenceslau/console-n2.git limpo
+cd /tmp && rm -rf limpo && git clone --branch entrega-final-n2-r2 https://github.com/ygorvenceslau/console-n2.git limpo
 # (antes de a tag existir, usar --branch main)
 cd limpo
 python3 --version                                  # 3.13.x
@@ -72,7 +72,7 @@ subindo. **O que continua manual:** instalação dos pacotes do sistema e dos he
 
 ## 5.3 Versão, atualização, backup e retorno
 
-- **Versão implantada:** `git describe --tags` e `git rev-parse HEAD` no Debian devem mostrar `entrega-final-n2` e o hash informado na entrega.
+- **Versão implantada:** `git describe --tags` e `git rev-parse HEAD` no Debian devem mostrar `entrega-final-n2-r2` e o hash informado na entrega.
 - **Backup (antes de atualizar):** `cp db.sqlite3 ~/backup/db-$(date +%F).sqlite3 && cp .env ~/backup/` — e, para os servidores, as versões ficam no próprio banco (DNS/DHCP) e o Kea guarda `kea-dhcp4.conf.anterior`.
 - **Atualizar:** `git fetch --tags && git checkout <nova-tag>` → `pip install -r requirements.txt` → `python manage.py migrate` → rodar os `instalar.sh` que mudaram → reiniciar o console → `python manage.py test painel`.
 - **Retornar à versão anterior:** `git checkout <tag-anterior>`; como as migrações 0003–0006 só criam tabelas, o código anterior funciona com o banco atual. Para voltar também os dados, parar o console e restaurar o `db.sqlite3` do backup daquela versão. Depois do retorno, regenerar DNS e DHCP a partir do banco restaurado (`python manage.py dhcp_inicial`; DNS: restaurar a versão desejada no painel).

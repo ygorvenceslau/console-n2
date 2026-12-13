@@ -7,7 +7,7 @@
 | **Host** (notebook Lenovo LOQ, Intel i5-12450HX) | hipervisor + agente do laboratório | Fedora 44 | 12 | 15 GB | SSD local | — |
 | **Debian1** | servidor (console + serviços) | Debian 13.6 | 1 | 2 GB | VDI dinâmico | nic1 NAT (`enp0s3`), nic2 rede interna `lab1` (`enp0s8`) |
 | **UbuntuClient** | cliente da rede | Ubuntu 26.04 | 1 | 6 GB | VDI dinâmico | nic1 rede interna `lab1` (`enp0s3`), MAC `08:00:27:8a:d9:12`, perfil NetworkManager `lab1-fixo` em DHCP; nic2 NAT (`enp0s8`, `10.0.3.15`) só para internet |
-| **BASE-LINUX-v1** | imagem-base do laboratório (sempre desligada) | Ubuntu 26.04 + XFCE + xrdp | 1 | 2 GB | VDI + snapshot `v2` | nic1 `lab1` (nas instâncias) |
+| **BASE-LINUX-v1** | imagem-base do laboratório (sempre desligada) | Ubuntu 26.04 + XFCE + xrdp | 1 | 2 GB | VDI + snapshot `v2` (UUID `bede4045-e59b-4271-b507-1583a68a1507`), checksums na seção 2.9 | nic1 `lab1` (nas instâncias) |
 | **LAB-*** | instâncias sob demanda | clone ligado da base | 1–2 | 2–3 GB | diferencial sobre o snapshot | nic1 `lab1`, MAC novo por instância, nic2 nenhuma |
 
 VirtualBox 7.2.22. Os valores efetivos de cada VM estão na evidência 59 (`VBoxManage showvminfo <vm> --machinereadable` no host).
@@ -131,3 +131,21 @@ tirar o `#` das linhas `pool` e `sudo systemctl restart chrony`.
 5. **Catálogo:** no Debian, `python manage.py lab_catalogo` e conferir no `/admin/` que a imagem aponta para o snapshot `v2`.
 
 Os discos das VMs **não** vão para o Git; a receita acima e os scripts permitem reconstruí-los.
+
+## 2.9 Versão e checksum da imagem-base
+
+A base é uma cadeia de discos do VirtualBox (disco original + diferenciais dos snapshots). Ela fica
+desligada e não é alterada depois do snapshot `v2` (todos os arquivos com data de 07/12/2026); as
+instâncias são clones ligados desse snapshot. Registro de 13/12/2026 (evidência 70), no host:
+
+| Arquivo (em `~/VirtualBox VMs/BASE-LINUX-v1/`) | Tamanho | SHA-256 |
+|---|--:|---|
+| `BASE-LINUX-v1.vdi` | 15 933 112 320 B | `a52dbdaa14220982d35ad4f392a38d70f8677ce4810c2f9f519606bc1ffb96c0` |
+| `Snapshots/{41dbf649-d23d-409d-aa3f-170220ce5611}.vdi` (estado atual) | 2 097 152 B | `6bc01525fea8586b7135c392044496db525cbd9b9219c41ffd135cbae3501615` |
+| `Snapshots/{56bb17ad-8304-4ecb-8ca6-246c1999371e}.vdi` | 305 135 616 B | `3df1b366de4199be3ca40d93edc8ee9996a7129ff2173edec26a2f11cbe9448f` |
+| `Snapshots/{78cd73af-c0f9-4ec7-b38f-36b56b7a8eba}.vdi` | 2 097 152 B | `8570f53154ff3ecedc1b4f5b6d3cd9b864c6b55fc56adc26aca2cc0e11edaf4e` |
+
+Conferência: `cd ~/"VirtualBox VMs/BASE-LINUX-v1" && sha256sum *.vdi Snapshots/*.vdi` deve repetir esses
+valores. Uma nova versão da base (`v3`) exige novo snapshot, novo registro aqui e atualização do
+catálogo no console; instâncias já criadas continuam na versão de origem.
+

@@ -2,7 +2,7 @@
 
 IFCE · Redes de Computadores II · Prof. Matias · Aluno: Ygor Venceslau
 
-- **Versão:** tag `entrega-final-n2`
+- **Versão:** tag `entrega-final-n2-r2`
 - **Ambiente:** host Fedora 44 + VirtualBox 7.2.22; Debian 13.6 `192.168.100.10`; Ubuntu 26.04 `192.168.100.20` (reserva DHCP); instâncias `LAB-*` na rede `lab1`
 - **Funcionalidades anteriores:** ver [`ficha-verificacao.md`](ficha-verificacao.md) (Parte 1)
 
@@ -14,7 +14,7 @@ preparação, passos e resultado esperado/obtido em [`05-testes-operacao.md`](05
 
 ## Evidências
 
-Todas: versão `entrega-final-n2` (commit informado no README), host Fedora 44 + VirtualBox 7.2.22,
+Todas: versão `entrega-final-n2-r2` (commit informado no README), host Fedora 44 + VirtualBox 7.2.22,
 Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra senha.
 
 | # | Teste | Ambiente | Ação | Resultado esperado | Arquivo |
@@ -50,6 +50,11 @@ Debian1 `192.168.100.10`, UbuntuClient `192.168.100.20`. Nenhum print mostra sen
 | 63 | T-EXT-02 | Ubuntu | `sudo bash medir-cliente.sh` (fio) | 6 cenários: 4K f1 37 MB/s; 1M f1 139/916 MB/s; 4K f16 80 MB/s | `63-iscsi-experimento-fio.png` ✅ |
 | 64 | T-EXT-03 | Ubuntu + navegador | `umount`/`--logout`; remover o IQN no painel; `--login` | versão "-iqn…" em uso; login "non-retryable iSCSI login failure" | `64-iscsi-revogado.png` ✅ |
 | 65 | T-EXT-03 | navegador + Ubuntu | restaurar a versão "+iqn…"; `--login`, `mount`, `cat prova.txt` | versão restaurada em uso, IQN de volta; login ok; `prova.txt` de 12/12 intacto | `65-iscsi-restaurado.png` ✅ |
+| 66 | T-SSH | navegador, admin | Serviços → Parar SSH → Acesso SSH → Serviços → Iniciar SSH → Acesso SSH | painel opera com o SSH parado, mostra a indisponibilidade e religa o SSH | `66-ssh-parar-iniciar-pelo-painel.png` ✅ |
+| 67 | T-AUD | navegador, operador1 | Auditoria (minhas ações) | só eventos do operador1 (logins, logout, consultas) | `67-auditoria-operador.png` ✅ |
+| 68 | T-SEG | navegador | 5 senhas erradas do leitor1 e a 6ª certa | "Muitas tentativas sem sucesso" | `68-login-bloqueado.png` ✅ |
+| 69 | T-VDI-01 (perfil Padrão) | navegador + sessão RDP | solicitar Padrão; `hostnamectl`, `nproc`, `free -h`; excluir | pronta em 15 s, `lab-7b6f0e`, 2 vCPU, 2,6 GiB; host 4005 → 5090 MB livres após excluir | `69-vdi-perfil-padrao.png` ✅ |
+| 70 | infraestrutura (base) | host | `showvminfo` (snapshot `v2`) e `sha256sum` da cadeia de discos | checksums registrados em 02-infraestrutura §2.9 | `70-base-checksum.png` ✅ |
 
 Todas as evidências foram capturadas entre 08 e 13/12/2026. As evidências 21–24, 50 e 51 são do chrony, mantido como **serviço de apoio**; o serviço exclusivo (incremento 4) é o iSCSI (60–65, [registro](registro-servico-exclusivo.md)).
 

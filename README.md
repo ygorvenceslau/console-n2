@@ -2,7 +2,7 @@
 
 IFCE · Engenharia de Software · Redes de Computadores II · Prof. Matias
 
-**Responsável:** Ygor Venceslau (ver [Contribuições](#contribuições)) · **Versão avaliada:** tag `entrega-final-n2` (o hash do commit está na seção [Versão](#versão))
+**Responsável:** Ygor Venceslau (ver [Contribuições](#contribuições)) · **Versão avaliada:** tag `entrega-final-n2-r2` (o hash do commit está na seção [Versão](#versão))
 
 Console web que centraliza a operação dos serviços de rede de uma pequena empresa fictícia
 (`empresa.test`) — aplicável a um laboratório como o do Campus Acopiara: serviços da N1
@@ -412,8 +412,8 @@ mede o servidor, não a rede.
 | Item | Valor |
 |---|---|
 | Repositório | https://github.com/ygorvenceslau/console-n2 |
-| Tag de avaliação | `entrega-final-n2` |
-| Commit | ver `git rev-list -n1 entrega-final-n2` (informado também na entrega) |
+| Tag de avaliação | `entrega-final-n2-r2` (as tags `entrega-final-n2` e `-r1` são entregas anteriores, mantidas sem alteração) |
+| Commit | ver `git rev-list -n1 entrega-final-n2-r2` (informado também na entrega) |
 
 **Atualizar no Debian:** `git pull` → `pip install -r requirements.txt` → `python manage.py migrate` → reiniciar o console.
 **Backup:** copiar `db.sqlite3` e `.env` antes de atualizar.
@@ -433,7 +433,7 @@ mede o servidor, não a rede.
 - A auditoria de consultas registra as páginas abertas; a métrica automática de 5 em 5 s não é registrada, para não inundar a trilha. Exportações não existem no console.
 - O limite de login fica em memória do processo (cache local do Django): reiniciar o console zera os contadores.
 - **Cookie `Secure`** depende de HTTPS (ver primeira limitação).
-- O laboratório foi medido só com o perfil **Leve**; o perfil Padrão (2 vCPU/3 GB) não foi medido. A imagem-base é identificada pelo snapshot (`v2`), sem checksum registrado.
+- O laboratório foi medido com os perfis **Leve** e **Padrão** (ambos prontos em ~15 s), uma instância por vez; não foi medida carga simultânea de várias sessões.
 
 ---
 
