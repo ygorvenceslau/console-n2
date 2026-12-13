@@ -69,7 +69,7 @@ def _ler_journal(seletor, desde):
     return r.stdout.splitlines()
 
 
-def consultar(fonte, linhas, periodo, busca):
+def consultar(fonte, linhas, periodo, busca, pagina=1):
     if fonte not in FONTES:
         raise ErroLogs("Serviço inválido.")
     if linhas not in LINHAS:
@@ -89,8 +89,12 @@ def consultar(fonte, linhas, periodo, busca):
     brutas = [l.rstrip("\n") for l in brutas if l.strip() and not l.startswith("-- ")]
     if busca:
         brutas = [l for l in brutas if busca.lower() in l.lower()]
-    selecionadas = brutas[-linhas:]
+    paginas = max(1, -(-len(brutas) // linhas))
+    pagina = min(max(1, int(pagina)), paginas)
+    fim = len(brutas) - linhas * (pagina - 1)          # página 1 = linhas mais recentes
+    selecionadas = brutas[max(0, fim - linhas):fim]
     return {
+        "pagina": pagina, "paginas": paginas,
         "linhas": [{"texto": _mascarar(l), "alerta": bool(PALAVRAS_ALERTA.search(l))} for l in selecionadas],
         "total": len(brutas),
         "exibidas": len(selecionadas),

@@ -17,6 +17,10 @@
   {% endif %}
 </div>
 <p class="text-muted small">Envio por SMTP (Postfix, porta 25) e consulta por IMAP (Dovecot, porta 143) em {{ servidor_ip }}. As mensagens ficam guardadas no servidor.</p>
+<div class="alert alert-light border small py-2">📬 <strong>Fila do Postfix</strong> (postqueue):
+  {% if fila.erro %}<span class="text-danger">{{ fila.erro }}</span>
+  {% elif fila.total == 0 %}vazia — nenhuma mensagem aguardando entrega.
+  {% else %}{{ fila.total }} mensagem(ns), {{ fila.bytes|filesizeformat }}{% for nome, n in fila.por_fila.items %} · {{ nome }}: {{ n }}{% endfor %}{% endif %}</div>
 
 {% if erro %}<div class="alert alert-danger" role="alert">✖ {{ erro }}</div>{% endif %}
 

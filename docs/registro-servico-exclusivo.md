@@ -7,9 +7,11 @@
 | **Registro na turma** | opção registrada no mural da disciplina em 12/12/2026, conferida a lista de opções já escolhidas (1, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 19, 20, 23, 24, 25) |
 | **Validação do professor** | _a confirmar pelo professor_ |
 | **Software** | servidor: `tgt` (tgtd + tgt-admin) no Debian 13; cliente: `open-iscsi` (iscsiadm) no Ubuntu 26.04; medição: `fio` |
+| **Utilidade empresarial** | numa empresa ou no laboratório do campus, um servidor central guarda e entrega discos de rede para estações e VMs: o espaço é administrado num só lugar (criar, autorizar, revogar), os dados ficam no servidor (não somem se a estação for trocada) e o acesso é controlado por cliente — base para estações sem disco, VMs com armazenamento separado e backups centralizados |
 | **Problema que resolve** | dar a máquinas da rede um **disco de rede** gerenciado: espaço centralizado no servidor, entregue só a quem foi autorizado, sem copiar arquivos (o cliente vê um disco local `sdb`) |
 | **Operações no console** | criar volume (nome e tamanho), autorizar e revogar clientes por IQN, remover volume (o arquivo é mantido), consultar sessões ativas e o estado do alvo, versões com restauração, iniciar/parar/reiniciar o `tgt`, logs |
 | **Recursos** | 1 alvo por volume `iqn.2026-12.test.empresa:<nome>`; arquivo esparso em `/srv/iscsi/<nome>.img`; limite 6 volumes / 4096 MB; porta 3260/TCP |
+| **Regra de uso** | **um cliente por volume**: o volume recebe um sistema de arquivos comum (ext4); dois iniciadores montando ao mesmo tempo sem coordenação corrompem os dados (item 18) — o painel recusa um segundo IQN |
 | **Segurança** | acesso exige **as duas** condições: origem na rede `192.168.100.0/24` **e** IQN na lista; volume sem cliente aceita só `127.0.0.1`; configuração gerada pelo console e filtrada linha a linha pelo helper root; sem CHAP (limitação) |
 | **Testes** | T-EXT-01 acesso negado → autorizado → disco formatado, montado e gravado; T-EXT-02 experimento de desempenho; T-EXT-03 revogação e recuperação por restauração de versão |
 | **Evidências** | 60 a 65 em [`ficha-projeto-final.md`](ficha-projeto-final.md) |
@@ -57,3 +59,17 @@ estava intacto — revogar impede o acesso, não apaga dados.
 **Limitações do experimento.** Uma execução de 10 s por cenário (sem repetição estatística); rede
 virtual interna do VirtualBox, não uma rede física; o arquivo do volume fica no mesmo disco do host
 que as VMs.
+
+## Comandos de conferência (item 12.3)
+
+| Onde | Comando | Resultado esperado |
+|---|---|---|
+| Debian | `systemctl is-active tgt` · `ss -ltn 'sport = :3260'` | `active`; escuta em `:3260` |
+| Debian | `sudo /usr/local/sbin/console-iscsi estado` (= `tgt-admin -s`) | alvo `iqn.2026-12.test.empresa:dados`, LUN 1 com `Backing store path: /srv/iscsi/dados.img`, ACL `192.168.100.0/24` + IQN do Ubuntu, e `I_T nexus` com o IP do cliente quando conectado |
+| Debian | `cat /etc/tgt/conf.d/console-n2.conf` | configuração gerada pelo console (igual à versão "em uso" no painel) |
+| Debian | `sudo journalctl -u tgt -n 30 --no-pager` | início do serviço e eventos do alvo |
+| Ubuntu | `sudo cat /etc/iscsi/initiatorname.iscsi` | IQN do cliente (o mesmo autorizado no painel) |
+| Ubuntu | `sudo iscsiadm -m discovery -t sendtargets -p 192.168.100.10` | autorizado: lista o alvo; não autorizado: *No portals found* |
+| Ubuntu | `sudo iscsiadm -m node -T iqn.2026-12.test.empresa:dados -p 192.168.100.10 --login` | autorizado: *successful*; revogado: *iSCSI login failure* |
+| Ubuntu | `sudo iscsiadm -m session` · `lsblk -o NAME,SIZE,TRAN,MODEL` | sessão ativa; disco `sdb` com `TRAN iscsi`, `VIRTUAL-DISK` |
+| Ubuntu | `sudo umount /mnt/iscsi; sudo iscsiadm -m node -T … --logout` | desmonta e encerra a sessão (fazer antes de desligar a VM) |

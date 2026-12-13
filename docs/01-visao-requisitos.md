@@ -61,6 +61,8 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 | RF-BASE-01 | Manter as funcionalidades da Parte 1 | A | HTTP, FTP, SMTP/IMAP e SSH funcionam após a evolução (T-BASE) | ✅ |
 | RF-SRV-01 | Iniciar, parar e reiniciar serviços pelo painel | A | confirmação com servidor, serviço e consequência; resultado conferido no systemd e na porta | ✅ |
 | RF-SRV-02 | Restringir controle por perfil e criticidade | A | operador só reinicia não crítico; leitor nada; lista fechada | ✅ |
+| RF-SRV-03 | Parar e iniciar o próprio SSH sem perder o controle | A | painel continua operando com o SSH parado e o religa | ✅ |
+| RF-AUD-02 | Consultar auditoria no painel: admin global, operador só as próprias ações, leitor sem acesso | A | página Auditoria com filtros e paginação; leitor 403 | ✅ |
 | RF-AUD-01 | Auditoria persistente | A | alterações, recusas, login/logout/falha gravados com usuário, IP, recurso, resultado | ✅ |
 | RF-DNS-01 | Criar, alterar e remover registros A, CNAME, MX, TXT | A | registro aplicado responde no `dig` do Ubuntu; há auditoria | ✅ |
 | RF-DNS-02 | Recusar entrada inválida e restaurar versão | A | valor inválido não entra na zona; versão anterior volta com serial novo | ✅ |
@@ -88,6 +90,9 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 | RNF-SEG-03 | Segredos fora do Git e do navegador | A | `.env` (600) ignorado; tokens nunca enviados à página | ✅ |
 | RNF-SEG-04 | Agente do host autenticado | A | HMAC-SHA256 com janela de 60 s; só VMs `LAB-*` | ✅ |
 | RNF-SEG-05 | HTTPS no console | M | — | ✖ limitação |
+| RNF-SEG-06 | Limite de tentativas de login | A | 5 falhas (usuário+IP) bloqueiam por 5 min, com auditoria | ✅ |
+| RNF-SEG-07 | Expiração da sessão por inatividade e absoluta; logout invalida | A | 30 min sem uso; 8 h desde o login | ✅ |
+| RNF-SEG-08 | Um iniciador por volume iSCSI (sem filesystem comum sem coordenação) | A | segundo IQN no mesmo volume é recusado | ✅ |
 | RNF-CONF-01 | Mudança inválida não interrompe serviço | A | validação antes da troca; retorno automático no DHCP | ✅ |
 | RNF-CONF-02 | Timeout distinguido de falha | A | "resultado desconhecido: confira o estado antes de repetir" | ✅ |
 | RNF-DES-01 | Desktop pronto rapidamente | M | clone ligado; ~15 s no teste | ✅ |
@@ -158,7 +163,9 @@ Prioridade: **A** = obrigatório no enunciado, **M** = importante, **B** = desej
 |---|---|---|---|---|
 | RF-BASE-01 | `integracoes/{metricas,ftp,correio,ssh}.py` | T-BASE | 41 + ficha da Parte 1 | `entrega-final-n2` |
 | RF-SRV-01/02 | `integracoes/controle.py`, `deploy/servicos/` | T-SRV, `tests.ControleServicosTest` | 20 | idem |
-| RF-AUD-01 | `auditoria.py`, `models.Auditoria` | T-AUD | 55 | idem |
+| RF-AUD-01/02 | `auditoria.py`, `seguranca.py`, `views_auditoria.py` | T-AUD, `tests.SegurancaTest` | 55, 67 | idem |
+| RF-SRV-03 | `integracoes/controle.py` (helper local) | T-SSH | 66 | idem |
+| RNF-SEG-06/07 | `seguranca.py` | `tests.SegurancaTest`, T-SEG | 68 | idem |
 | RF-DNS-01 | `integracoes/dns.py`, `dns_servico.py` | T-DNS-01 | 42, 43 | idem |
 | RF-DNS-02 | `dns_servico.restaurar` | T-DNS-02 | 44, 45 | idem |
 | RF-DHCP-01/03 | `integracoes/dhcp.py` | T-DHCP-01 | 46, 47 | idem |

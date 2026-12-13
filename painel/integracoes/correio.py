@@ -199,3 +199,26 @@ def salvar_enviados(conta, bruto):
         raise
     except (imaplib.IMAP4.error, OSError) as e:
         raise ErroCorreio(f"Falha ao gravar a cópia em {pasta} por IMAP.") from e
+
+
+def fila_postfix():
+    """Resumo da fila do Postfix (postqueue -j: uma mensagem JSON por linha). Não requer root."""
+    import json
+    import subprocess
+    try:
+        r = subprocess.run(["/usr/sbin/postqueue", "-j"], capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"erro": f"postqueue indisponível: {e}"}
+    if r.returncode != 0:
+        return {"erro": (r.stderr or "postqueue falhou").strip()[:200]}
+    msgs = []
+    for linha in r.stdout.splitlines():
+        try:
+            msgs.append(json.loads(linha))
+        except ValueError:
+            continue
+    por_fila = {}
+    for m in msgs:
+        por_fila[m.get("queue_name", "?")] = por_fila.get(m.get("queue_name", "?"), 0) + 1
+    return {"total": len(msgs), "por_fila": por_fila,
+            "bytes": sum(int(m.get("message_size", 0)) for m in msgs)}

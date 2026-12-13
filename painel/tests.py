@@ -231,6 +231,9 @@ class IscsiTest(Base):
         for dados, msg in casos:
             with self.assertRaisesMessage(iscsi.ErroISCSI, msg):
                 iscsi.validar_volume(dados, [])
+        with self.assertRaisesMessage(iscsi.ErroISCSI, "Só um cliente por volume"):
+            iscsi.validar_volume({"nome": "x3", "tamanho_mb": "64",
+                                  "clientes": IQN_UBUNTU + "\niqn.2004-10.com.ubuntu:01:outro"}, [])
         with self.assertRaisesMessage(iscsi.ErroISCSI, "Já existe"):
             iscsi.validar_volume({"nome": "dados", "tamanho_mb": "64"}, [ok])
         with self.assertRaisesMessage(iscsi.ErroISCSI, "passaria de"):
@@ -298,4 +301,49 @@ class IscsiTest(Base):
             pagina = self.client.get("/iscsi/").content.decode()
             self.assertIn("192.168.100.20", pagina)
         self.assertTrue(Auditoria.objects.filter(recurso="iscsi", resultado="recusado").exists())
-        self.assertEqual(Auditoria.objects.filter(recurso="iscsi", resultado="sucesso").count(), 3)
+        self.assertEqual(Auditoria.objects.filter(recurso="iscsi", resultado="sucesso").exclude(acao="consultar").count(), 3)
+
+
+class SegurancaTest(Base):
+    """7.1/7.3: limite de tentativas, expiração absoluta, auditoria de consultas e página de auditoria."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_limite_de_tentativas(self):
+        for _ in range(5):
+            r = self.client.post("/login/", {"username": "adm", "password": "errada"})
+            self.assertEqual(r.status_code, 200)
+        r = self.client.post("/login/", {"username": "adm", "password": "x"})   # senha certa, mas bloqueado
+        self.assertContains(r, "Muitas tentativas")
+        self.assertFalse(r.wsgi_request.user.is_authenticated)
+        self.assertTrue(Auditoria.objects.filter(recurso="sessao", detalhe__startswith="bloqueado").exists())
+
+    def test_expiracao_absoluta(self):
+        import time
+        self.entrar("lei")
+        s = self.client.session
+        s["inicio_sessao"] = int(time.time()) - 9 * 3600
+        s.save()
+        r = self.client.get("/servicos/")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/login/", r["Location"])
+        self.assertTrue(Auditoria.objects.filter(acao="expiração absoluta").exists())
+
+    @mock.patch.object(metricas, "estado_servico", return_value=ESTADO_ATIVO)
+    def test_consultas_e_pagina(self, _):
+        with mock.patch("painel.integracoes.iscsi.estado", return_value=({}, "")), \
+                mock.patch("painel.integracoes.iscsi.escutando", return_value=True):
+            self.entrar("op")
+            self.client.get("/iscsi/")
+            self.assertTrue(Auditoria.objects.filter(username="op", recurso="iscsi", acao="consultar").exists())
+            r = self.client.get("/auditoria/")
+            self.assertEqual(r.status_code, 200)
+            self.assertNotContains(r, ">adm<")                     # operador só vê as próprias ações
+            self.entrar("adm")
+            self.client.get("/iscsi/")
+            self.assertContains(self.client.get("/auditoria/?recurso=iscsi"), ">op<")
+            self.entrar("lei")
+            self.assertEqual(self.client.get("/auditoria/").status_code, 403)
+        self.assertTrue(Auditoria.objects.filter(username="lei", recurso="auditoria", resultado="recusado").exists())

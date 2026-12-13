@@ -14,7 +14,7 @@
     <p class="text-muted mb-4">IFCE · Redes II · N2</p>
 
     {% if form.errors %}
-      <div class="alert alert-danger" role="alert">⚠ Usuário ou senha inválidos.</div>
+      <div class="alert alert-danger" role="alert">⚠ {% if "Muitas tentativas" in form.non_field_errors.as_text %}Muitas tentativas sem sucesso. Aguarde alguns minutos e tente de novo.{% else %}Usuário ou senha inválidos.{% endif %}</div>
     {% elif next %}
       <div class="alert alert-warning" role="alert">⏱ Sua sessão expirou ou esta página exige login. Entre novamente.</div>
     {% endif %}

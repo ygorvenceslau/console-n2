@@ -74,9 +74,9 @@
             <input id="v-tam" name="tamanho_mb" type="number" min="{{ limites.min }}" max="{{ limites.max }}" class="form-control" value="{{ form.tamanho_mb }}" placeholder="512" {% if editando %}readonly{% endif %} required></div>
           <div class="col-md-5"><label class="form-label" for="v-desc">Descrição (opcional)</label>
             <input id="v-desc" name="descricao" class="form-control" value="{{ form.descricao }}" maxlength="100"></div>
-          <div class="col-12"><label class="form-label" for="v-cli">Clientes autorizados (IQN do iniciador, um por linha)</label>
+          <div class="col-12"><label class="form-label" for="v-cli">Cliente autorizado (IQN do iniciador — um por volume)</label>
             <textarea id="v-cli" name="clientes" class="form-control font-monospace" rows="3" placeholder="iqn.2004-10.com.ubuntu:01:abcdef123456">{{ form.clientes }}</textarea>
-            <div class="form-text">No Ubuntu: <code>sudo cat /etc/iscsi/initiatorname.iscsi</code>. Lista vazia = ninguém da rede entra. Tamanho de {{ limites.min }} a {{ limites.max }} MB, definido só na criação.</div></div>
+            <div class="form-text">No Ubuntu: <code>sudo cat /etc/iscsi/initiatorname.iscsi</code>. Um só cliente por volume (dois clientes no mesmo sistema de arquivos sem coordenação corrompem os dados). Vazio = ninguém da rede entra. Tamanho de {{ limites.min }} a {{ limites.max }} MB, definido só na criação.</div></div>
           <div class="col-12"><button class="btn btn-success" type="submit">{% if editando %}Validar e aplicar alteração{% else %}Validar e criar volume{% endif %}</button>
             {% if editando %}<a class="btn btn-outline-secondary" href="{% url 'iscsi' %}">Cancelar</a>{% endif %}</div>
         </form>

@@ -53,6 +53,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'painel.seguranca.SegurancaMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -141,6 +142,11 @@ LOGOUT_REDIRECT_URL = "login"
 SESSION_COOKIE_AGE = 30 * 60          # sessão expira após 30 min sem uso
 SESSION_SAVE_EVERY_REQUEST = True     # cada clique renova o prazo
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CONSOLE_SESSAO_ABSOLUTA_S = 8 * 3600   # expiração absoluta: 8 h desde o login, mesmo com uso
+CONSOLE_LOGIN_MAX_FALHAS = 5          # falhas seguidas (usuário + IP) antes do bloqueio
+CONSOLE_LOGIN_BLOQUEIO_S = 300        # bloqueio de 5 min
 
 CONSOLE_SERVIDOR_NOME = "Debian"
 CONSOLE_SERVIDOR_IP = os.environ.get("CONSOLE_SERVIDOR_IP", "192.168.100.10")

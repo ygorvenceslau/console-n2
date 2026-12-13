@@ -10,6 +10,8 @@ console-n2/
 │   ├── views_dns.py · views_dhcp.py · views_lab.py · views_iscsi.py · views_ntp.py    telas dos incrementos finais
 │   ├── permissoes.py           perfis (administrador, operador, leitor) e decorador perfil_requerido
 │   ├── auditoria.py            registrar(), mascaramento, sinais de login/logout/falha
+│   ├── seguranca.py            limite de tentativas de login, expiração absoluta da sessão, auditoria de consultas
+│   ├── views_auditoria.py      página Auditoria (admin global, operador próprias ações)
 │   ├── operacoes.py            operações recentes da sessão (painel lateral)
 │   ├── dns_servico.py          regras e transações do DNS (salvar, remover, restaurar, publicar versão)
 │   ├── dhcp_servico.py         regras e transações do DHCP
@@ -97,6 +99,8 @@ servidos localmente.
 | `CONSOLE_VDI_TOKEN` | `gerado-pelo-instalar-agente.sh` | escrito automaticamente pelo instalador do agente |
 | `CONSOLE_VDI_LIMITE_MB` / `_CPUS` / `_INSTANCIAS` | `5120` / `3` / `2` | capacidade reservável no host (RAM livre com Debian e Ubuntu ligados) |
 | `CONSOLE_VDI_COTA` / `_COTA_ADMIN` (settings) | `1` / `2` | instâncias simultâneas por usuário |
+| `CONSOLE_LOGIN_MAX_FALHAS` / `_BLOQUEIO_S` (settings) | `5` / `300` | falhas de login seguidas e duração do bloqueio |
+| `CONSOLE_SESSAO_ABSOLUTA_S` (settings) | `28800` | expiração absoluta da sessão (8 h) |
 | Agente: `AGENTE_ENDERECO`, `AGENTE_PORTA`, `AGENTE_ORIGENS` | `127.0.0.1`, `8765`, `127.0.0.1` | em `~/.config/console-n2/agente.env` |
 | Agente: `AGENTE_BASE`, `AGENTE_SNAPSHOT`, `AGENTE_REDE` | `BASE-LINUX-v1`, `v2`, `lab1` | nome da base, snapshot atual e rede interna |
 

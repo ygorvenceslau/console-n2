@@ -39,7 +39,7 @@ flowchart LR
 
 | Fronteira | Controle |
 |---|---|
-| Navegador → console | sessão Django (30 min, expira ao fechar), CSRF em todo POST, perfil verificado no backend |
+| Navegador → console | sessão Django (30 min sem uso, 8 h absolutas, expira ao fechar; HttpOnly, SameSite=Lax), CSRF em todo POST, perfil verificado no backend, 5 falhas de login bloqueiam por 5 min |
 | Console → privilégio no Debian | só `sudo -n` para 4 scripts fixos; argumentos validados por `case`; sem shell |
 | Console → agente do host | HMAC-SHA256 (método, caminho, instante, corpo), janela de 60 s, origem `127.0.0.1`, corpo ≤ 10 kB |
 | Agente → VirtualBox | só nomes `^LAB-[a-z0-9-]+$`; base, Debian1 e UbuntuClient protegidas; uma escrita por vez |
@@ -191,6 +191,7 @@ alteração destrutiva de colunas, o que permite voltar o código a uma versão 
 | `GET /laboratorio/` · `POST /laboratorio/solicitar/` | leitura todos; solicitar admin e operador | imagem, perfil, `operacao` (UUID gerado na página) | 302; recusa com motivo (cota, capacidade, perfil) |
 | `POST /laboratorio/<id>/<acao>/` | dono ou admin | `acao` ∈ desligar, iniciar, excluir, limpar, forcar | 302; recusa se o estado não permite; 403 a outro usuário |
 | `POST /laboratorio/reconciliar/` | admin | — | 302 + relatório |
+| `GET /auditoria/` | admin (global) e operador (só os próprios eventos); leitor 403 | recurso, resultado, tipo (alterações/consultas), usuário (admin), correlação, p (página) | 200 HTML, 50 eventos por página |
 | `GET /iscsi/` · `POST /iscsi/salvar/` · `POST /iscsi/<id>/remover/` · `POST /iscsi/versao/<id>/restaurar/` | leitura todos; escrita admin | nome, tamanho_mb (64–2048, só na criação), clientes (IQN, um por linha, até 8), descricao | 302 sucesso; 400 com mensagem e configuração mantida; 403 |
 | `GET /ntp/` · `POST /ntp/teste/` | leitura todos; teste admin e operador | consultas ≤ 2000, concorrência ≤ 50, observação | 302; recusa acima dos limites |
 | `GET /api/metricas/` | todos | — | 200 JSON (CPU, memória, disco, serviços); usado a cada 5 s |
@@ -234,15 +235,16 @@ Cabeçalhos obrigatórios: `X-Instante` (epoch em segundos) e `X-Assinatura` =
 | Laboratório: operar instância | todas | só as próprias | ✖ |
 | Laboratório: reconciliar | ✔ | ✖ | ✖ |
 | NTP: experimento | ✔ | ✔ | ✖ |
-| Auditoria e `/admin/` | ✔ | ✖ | ✖ |
+| Auditoria no painel | ✔ global | ✔ próprias ações | ✖ |
+| `/admin/` (usuários e permissões) | ✔ | ✖ | ✖ |
 
 ## 3.6 Desenho da auditoria
 
-- **O que registra:** login, logout e falha de login (sinais do Django); toda alteração (DNS, DHCP, serviços, laboratório, hostname, NTP) e **toda recusa** (sem permissão, validação, cota).
+- **O que registra:** login, logout, falha de login e bloqueio por excesso de tentativas; **consultas** (cada página aberta por GET, pelo `SegurancaMiddleware`, exceto a métrica automática de 5 s e arquivos estáticos); toda alteração (DNS, DHCP, serviços, laboratório, hostname, NTP) e **toda recusa** (sem permissão, validação, cota).
 - **Campos:** instante, usuário e perfil no momento, IP de origem, recurso, ação, resultado (`sucesso`, `falha`, `recusado`, `desconhecido`, `parcial`), detalhe e **correlação** (UUID que liga os eventos de uma mesma operação, como solicitar → disponível de uma instância).
 - **Sem segredos:** o detalhe passa por mascaramento: valores após `senha`, `pass`/`password`, `pwd`, `secret`, `token` ou `key` (com `=` ou `:`) viram `***`; corpo de e-mail e conteúdo de arquivo nunca são registrados.
 - **Integridade:** o painel só cria registros; o `/admin/` da auditoria não permite adicionar, editar nem excluir. Quem administra o sistema operacional ainda pode alterar o banco — limitação aceita.
-- **Consulta:** `/admin/painel/auditoria/` com filtros por recurso, resultado e perfil e busca por usuário, ação, correlação e detalhe.
+- **Consulta:** página **Auditoria** do painel (admin vê tudo, operador só as próprias ações, leitor 403; filtros e paginação) e `/admin/painel/auditoria/` com filtros por recurso, resultado e perfil e busca por usuário, ação, correlação e detalhe.
 
 ## 3.7 Armazenamento de segredos
 
@@ -264,7 +266,7 @@ Cabeçalhos obrigatórios: `X-Instante` (epoch em segundos) e `X-Assinatura` =
 | Agente/backend reiniciado no meio de uma tarefa | **Reconciliar**: compara banco e inventário, corrige estados e libera reservas |
 | Instância presa desligando | ação **Forçar** (poweroff) |
 | Hostname alterado | **Restaurar** (o original fica no banco) |
-| Perda de acesso SSH ao Debian | console da VM no VirtualBox (o painel não depende do SSH para os outros serviços) |
+| SSH parado (por engano ou teste) | o painel **não depende do SSH**: Serviços → Iniciar SSH (helper local). Contingência: console da VM no VirtualBox |
 | Banco perdido | restaurar a cópia de `db.sqlite3`; a configuração dos servidores continua válida e pode ser regenerada |
 
 ## 3.9 Decisões arquiteturais

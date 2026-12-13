@@ -167,7 +167,8 @@ def email(request):
     pode_enviar = perfil_do_usuario(request.user) in ESCRITA
     ctx = {"pagina": "email", "contas": _contas_permitidas(request.user), "conta": conta,
            "pasta": pasta, "pastas": settings.CONSOLE_EMAIL_PASTAS.items(),
-           "pode_enviar": pode_enviar, "mensagens": [], "aberta": None, "erro": None, "pendentes": []}
+           "pode_enviar": pode_enviar, "mensagens": [], "aberta": None, "erro": None, "pendentes": [],
+           "fila": correio.fila_postfix()}
     if conta is None:
         ctx["erro"] = "Nenhuma conta de correio está autorizada para o seu usuário."
         return render(request, "painel/email.html", ctx)
@@ -390,9 +391,13 @@ def logs(request):
         "fonte": fonte, "linhas": linhas, "periodo": periodo, "busca": busca[:50],
         "resultado": None, "erro": None,
     }
+    try:
+        pagina_log = int(request.GET.get("p", 1))
+    except ValueError:
+        pagina_log = 1
     if fonte:
         try:
-            ctx["resultado"] = logs_int.consultar(fonte, linhas, periodo, busca)
+            ctx["resultado"] = logs_int.consultar(fonte, linhas, periodo, busca, pagina_log)
             operacoes.registrar(request, "Logs", f"Consulta: {logs_int.FONTES[fonte]['nome']}", "concluída",
                                 f"{ctx['resultado']['exibidas']} linhas")
         except logs_int.ErroLogs as e:

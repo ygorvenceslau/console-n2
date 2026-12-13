@@ -8,13 +8,14 @@ UbuntuClient `192.168.100.20`, versão `entrega-final-n2`. As evidências estão
 
 ### Testes automatizados
 
-`python manage.py test painel` (Debian, `vboxuser`, `.venv` ativo) — **17 testes, todos passam**:
+`python manage.py test painel` (Debian, `vboxuser`, `.venv` ativo) — **20 testes, todos passam**:
 
 | Classe | O que verifica |
 |---|---|
 | `ControleServicosTest` | admin executa qualquer ação e gera auditoria; operador só reinicia não crítico (SSH e Parar → 403, auditados); leitor → 403 sem executar; serviço/ação fora da lista → 404; GET → 405 |
 | `AdmissaoLabTest` | repetição do mesmo identificador de operação devolve a mesma instância e provisiona uma vez; cota do operador; capacidade do host; outro usuário não opera a instância |
 | `IscsiTest` | validação de nome, tamanho, IQN, duplicados e limite total; a configuração gerada passa no mesmo filtro de linhas do helper (e uma linha maliciosa não); leitura da saída real do `tgt-admin -s`; fluxo pelo painel: operador 403, admin cria, valor inválido recusado (400), revoga, restaura, auditoria |
+| `SegurancaTest` | 5 falhas bloqueiam o login mesmo com a senha certa (e auditam); sessão com mais de 8 h é encerrada; consultas auditadas; operador vê só as próprias ações; leitor 403 na auditoria |
 | `NtpTest` (apoio) | leitura do CSV do `chronyc` (tracking, sources, clients); limites do experimento; cálculo de atraso/deslocamento contra um servidor NTP de teste local; leitor não executa o experimento, operador executa e gera `NtpTeste` + auditoria |
 
 Usam *mocks* para isolar systemd, chrony e o agente; **não substituem** os testes de integração abaixo.
@@ -39,6 +40,7 @@ Usam *mocks* para isolar systemd, chrony e o agente; **não substituem** os test
 | T-VDI-03 | RF-VDI-06 | 1 instância disponível | Fedora: `systemctl --user stop agente-vdi`; no painel excluir a instância (falha com motivo, VM intacta); `systemctl --user start agente-vdi`; Reconciliar | erro explícito com o agente parado; após reconciliar, estado igual ao do VirtualBox, auditoria preservada | agente parado → "Connection refused", instância em falha sem tocar a VM; religado + Reconciliar → disponível (12/12) | 56 |
 | T-VDI-04 | RF-VDI-05 | instância do admin | operador1 abre o Laboratório (só vê as próprias; a recusa direta é coberta por `AdmissaoLabTest`); admin exclui; Fedora `VBoxManage list vms` | recusa "Apenas o dono…" auditada; exclusão remove só a `LAB-*`; base, Debian1 e UbuntuClient continuam | operador vê só as próprias instâncias; exclusão removeu só a `LAB-*`, base e VMs intactas (12/12) | 57, 58 |
 | T-SEG | RNF-SEG-02 | operador1 (leitor1 na Parte 1) | operador1 abre Serviços, DNS, SSH e Laboratório; testes automatizados de 403; Auditoria com `recusado` | backend recusa e registra sem expor segredos | operador sem Parar e sem Reiniciar nos críticos; DNS e hostname só consulta (12/12) | 15, 57 |
+| T-SSH | RF-SRV-03 | admin; sessões SSH já abertas (abas do Konsole) | Serviços → Parar SSH → Acesso SSH (indisponível) → Serviços → Iniciar SSH → Acesso SSH | painel continua respondendo com o SSH parado; SSH volta pelo próprio painel | ver evidência 66 | 66 |
 | T-AUD | RF-AUD-01 | operações acima feitas | Sair, entrar de novo, abrir Auditoria, filtrar por `recusado` e buscar uma correlação | trilha consultável após nova sessão, com login/logout e resultados | 71 eventos; login/logout, sequência da instância com a mesma correlação; 3 recusas (dns, dhcp, laboratório) (12/12) | 55 |
 | T-DEP | RNF-OPE-01 | Debian com internet pela NAT | clone limpo em `/tmp` (5.2) até o teste de saúde | dependências, migrações e testes reproduzidos | clone limpo: `check` sem problemas, 13 testes OK, login HTTP 200 (11/12) | 40 |
 
@@ -58,7 +60,7 @@ pip install -r requirements.txt                    # versões fixas
 cp .env.example .env && chmod 600 .env             # valores fictícios bastam para o teste
 python manage.py migrate                           # 0001–0006 num banco novo
 python manage.py check
-python manage.py test painel                       # 17 testes
+python manage.py test painel                       # 20 testes
 python manage.py runserver 127.0.0.1:8001 &        # saúde: página de login responde
 sleep 3; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/login/    # 200
 kill %1; cd /tmp && rm -rf limpo
@@ -118,7 +120,8 @@ subindo. **O que continua manual:** instalação dos pacotes do sistema e dos he
 ### Recuperar acesso
 
 - **Console sem login:** `python manage.py changepassword admin` no Debian.
-- **SSH perdido:** abrir a janela do Debian1 no VirtualBox, entrar no console local, corrigir `/etc/ssh/sshd_config.d/50-console-n2.conf` e `sudo systemctl restart ssh` (o console não oferece agente de recuperação — limitação).
+- **SSH parado:** Serviços → Iniciar SSH (o painel não usa o SSH para isso).
+- **SSH perdido de vez (configuração quebrada):** abrir a janela do Debian1 no VirtualBox, entrar no console local, corrigir `/etc/ssh/sshd_config.d/50-console-n2.conf` e `sudo systemctl restart ssh` .
 - **Token do agente vazado:** apagar `~/.config/console-n2/agente.env` e rodar `instalar-agente.sh` de novo (gera e copia um novo).
 
 ### Repetir os testes

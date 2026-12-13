@@ -45,13 +45,20 @@
   <div class="card"><div class="card-body">
     <div class="d-flex flex-wrap gap-2 small text-muted mb-2">
       <span>Origem: <code>{{ resultado.origem }}</code></span>
-      <span>· {{ resultado.exibidas }} de {{ resultado.total }} linha(s) encontrada(s)</span>
+      <span>· {{ resultado.exibidas }} de {{ resultado.total }} linha(s) encontrada(s){% if resultado.paginas > 1 %} · página {{ resultado.pagina }}/{{ resultado.paginas }}{% endif %}</span>
       <span>· consultado em {{ resultado.instante }}</span>
       {% if not resultado.periodo_aplicado %}<span>· período não se aplica a arquivos</span>{% endif %}
     </div>
     {% if resultado.linhas %}
       <pre class="border rounded p-2 bg-dark text-light small mb-1" style="max-height:520px; overflow:auto; white-space:pre-wrap">{% for l in resultado.linhas %}{% if l.alerta %}<span class="text-warning">⚠ {{ l.texto }}</span>{% else %}{{ l.texto }}{% endif %}
 {% endfor %}</pre>
+    {% if resultado.paginas > 1 %}
+    <nav aria-label="Páginas do log" class="d-flex align-items-center gap-2 mt-2">
+      {% if resultado.pagina > 1 %}<a class="btn btn-sm btn-outline-secondary" href="?fonte={{ fonte }}&linhas={{ linhas }}&periodo={{ periodo }}&busca={{ busca|urlencode }}&p={{ resultado.pagina|add:"-1" }}">← Mais recentes</a>{% endif %}
+      <span class="small text-muted">página {{ resultado.pagina }} de {{ resultado.paginas }}</span>
+      {% if resultado.pagina < resultado.paginas %}<a class="btn btn-sm btn-outline-secondary" href="?fonte={{ fonte }}&linhas={{ linhas }}&periodo={{ periodo }}&busca={{ busca|urlencode }}&p={{ resultado.pagina|add:"1" }}">Mais antigas →</a>{% endif %}
+    </nav>
+    {% endif %}
       <div class="small text-muted">⚠ = linha com termo de erro, falha ou recusa.</div>
     {% else %}
       <div class="alert alert-secondary mb-0" role="status">Nenhuma linha encontrada com esses filtros.</div>

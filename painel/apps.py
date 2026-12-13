@@ -5,4 +5,4 @@ class PainelConfig(AppConfig):
     name = 'painel'
 
     def ready(self):
-        from . import auditoria  # noqa: F401  (conecta os sinais de login/logout)
+        from . import auditoria, seguranca  # noqa: F401  (conecta os sinais de login/logout)

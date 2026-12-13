@@ -16,7 +16,9 @@ PORTA = 3260
 REDE_CLIENTES = "192.168.100.0/24"
 RE_NOME = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 RE_IQN = re.compile(r"^iqn\.\d{4}-\d{2}\.[A-Za-z0-9.:_-]{1,200}$")
-TAM_MIN, TAM_MAX, TOTAL_MAX, MAX_VOLUMES, MAX_CLIENTES = 64, 2048, 4096, 6, 8
+# Um iniciador por volume: o volume recebe um sistema de arquivos comum (ext4) e dois clientes montando
+# ao mesmo tempo, sem coordenação de cluster, corromperiam os dados (item 18 do enunciado).
+TAM_MIN, TAM_MAX, TOTAL_MAX, MAX_VOLUMES, MAX_CLIENTES = 64, 2048, 4096, 6, 1
 
 
 class ErroISCSI(Exception):
@@ -65,7 +67,8 @@ def validar_volume(dados, outros, original=None):
             raise ErroISCSI(f"IQN repetido: {l[:60]}.")
         clientes.append(l)
     if len(clientes) > MAX_CLIENTES:
-        raise ErroISCSI(f"No máximo {MAX_CLIENTES} clientes por volume.")
+        raise ErroISCSI("Só um cliente por volume: dois clientes montando o mesmo sistema de arquivos "
+                        "sem coordenação corrompem os dados. Crie outro volume para o segundo cliente.")
     desc = (dados.get("descricao") or "").strip()[:100]
     if any(c in desc for c in "<>\n\r"):
         raise ErroISCSI("Descrição não pode ter < > nem quebra de linha.")

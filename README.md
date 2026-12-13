@@ -2,7 +2,7 @@
 
 IFCE · Engenharia de Software · Redes de Computadores II · Prof. Matias
 
-**Aluno:** Ygor Venceslau · **Versão avaliada:** tag `entrega-final-n2` (o hash do commit está na seção [Versão](#versão))
+**Responsável:** Ygor Venceslau (ver [Contribuições](#contribuições)) · **Versão avaliada:** tag `entrega-final-n2` (o hash do commit está na seção [Versão](#versão))
 
 Console web que centraliza a operação dos serviços de rede de uma pequena empresa fictícia
 (`empresa.test`) — aplicável a um laboratório como o do Campus Acopiara: serviços da N1
@@ -21,19 +21,21 @@ O servidor de tempo (chrony) continua como **serviço de apoio** do laboratório
 |---|:-:|---|
 | Funcionalidades da Parte 1 (HTTP, FTP, e-mail, SSH, logs, métricas) | ✅ preservadas | Parte 1, abaixo |
 | Iniciar / parar / reiniciar serviços com confirmação e permissão | ✅ | `painel/integracoes/controle.py`, `deploy/servicos/` |
-| Auditoria persistente (login, falhas, alterações, recusas) | ✅ | `painel/auditoria.py`, `/admin/` → Auditoria |
+| Auditoria persistente (login, logout, falhas, **consultas**, alterações, recusas); admin vê tudo, operador vê as próprias ações | ✅ | `painel/auditoria.py`, `painel/seguranca.py`, página **Auditoria** |
+| Limite de tentativas de login; expiração por inatividade (30 min) e absoluta (8 h) | ✅ | `painel/seguranca.py` |
+| Controle do próprio SSH (parar e iniciar sem perder o painel) | ✅ | o console roda no Debian e usa o helper local, não o SSH — ver [Segurança](#segurança) |
+| Logs com filtros e paginação; resumo da fila do Postfix | ✅ | Logs técnicos; E-mail |
 | DNS interno gerenciado (registros, versões, restauração) | ✅ | `painel/integracoes/dns.py`, `deploy/dns/` |
 | DHCP gerenciado (concessões, reservas, parâmetros, restauração) | ✅ | `painel/integracoes/dhcp.py`, `deploy/dhcp/` |
 | Laboratório virtual sob demanda (perfil, cota, capacidade, progresso, RDP) | ✅ | `painel/lab_servico.py`, `deploy/vdi/` |
 | Serviço exclusivo (incremento 4): **blocos via iSCSI** + experimento | ✅ | [`docs/registro-servico-exclusivo.md`](docs/registro-servico-exclusivo.md), `painel/integracoes/iscsi.py`, `deploy/iscsi/` |
 | Servidor de tempo (chrony) — serviço de apoio, não avaliado como exclusivo | ✅ | `painel/integracoes/ntp.py`, `deploy/ntp/` |
-| Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (17 testes) |
+| Testes automatizados (autorização, validação, adaptadores) | ✅ | `painel/tests.py` (20 testes) |
 | Decisões arquiteturais (ADR) | ✅ | [`docs/adr/`](docs/adr/) |
 | Roteiro da apresentação (10 min) | ✅ | [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md) |
 | Evidências do projeto final (20 prints, 40–59 e 20–24) | ✅ | [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) |
 | HTTPS no console | ✖ limitação | ver [Limitações](#limitações) |
 | Formulários de configuração dos serviços da N1 | ✖ limitação | ver [Limitações](#limitações) |
-| Agente de recuperação de acesso SSH | ✖ limitação | ver [Limitações](#limitações) |
 | Documentação de engenharia (seção 9) | ✅ | [`docs/`](docs/) — ver índice abaixo |
 
 ---
@@ -182,7 +184,8 @@ A verificação é feita **no backend**. Ocultar um botão não é o controle: a
 | Reiniciar serviço crítico (SSH, BIND, Kea) | ✔ | ✖ | ✖ |
 | Solicitar e operar instâncias do laboratório | ✔ (cota 2) | ✔ (cota 1, só as próprias) | ✖ |
 | Executar o experimento NTP | ✔ | ✔ | ✖ |
-| Administração (`/admin/`, auditoria) | ✔ | ✖ | ✖ |
+| Consultar auditoria | ✔ (global) | ✔ (próprias ações) | ✖ |
+| Usuários e permissões (`/admin/`) | ✔ | ✖ | ✖ |
 
 ---
 
@@ -394,6 +397,9 @@ mede o servidor, não a rede.
 - O backend acessa o correio por SMTP/IMAP, sem leitura dos Maildirs; o Apache só lê os arquivos publicados.
 - Logs lidos apenas pelos grupos de leitura `adm` e `systemd-journal`.
 - Os protocolos legados da N1 continuam sem TLS e **restritos à rede interna isolada**.
+- **Login:** 5 falhas seguidas (mesmo usuário e IP) bloqueiam novas tentativas por 5 min, com auditoria. **Sessão:** cookie HttpOnly/SameSite=Lax, expira com 30 min sem uso e, de forma absoluta, 8 h após o login; o logout invalida a sessão.
+- **Controle do próprio SSH:** o console **não depende do SSH** para operar os serviços — ele roda no Debian e chama o helper local `console-servico` (sudo limitado). Por isso o administrador pode **parar e iniciar o SSH pelo painel** sem perder o controle; enquanto o SSH está parado, a página Acesso SSH mostra o serviço indisponível. Contingência documentada: console da VM no VirtualBox (`sudo systemctl start ssh`).
+- **iSCSI:** um cliente por volume — dois iniciadores montando o mesmo sistema de arquivos sem coordenação corromperiam os dados (item 18).
 
 ---
 - Elevação de privilégio só por scripts fixos em `/usr/local/sbin` (`console-hostname`, `console-dhcp`, `console-iscsi`, `console-servico`, `console-ntp`), cada um com lista fechada de ações e uma linha própria no `sudoers` (`NOPASSWD` apenas para aquele caminho).
@@ -419,14 +425,14 @@ mede o servidor, não a rede.
 
 - **HTTPS no console** não foi implementado: o console roda com `runserver` em HTTP, restrito à rede interna e à NAT local do host.
 - **Formulários de configuração** dos serviços da N1 (Apache, vsftpd, Postfix, Dovecot) não foram feitos; o console os opera (estado, iniciar/parar/reiniciar, testes, logs), mas não edita seus arquivos.
-- **Agente de recuperação de acesso SSH** não foi feito; a recuperação documentada é pelo console da VM no VirtualBox.
-- **Testes automatizados** cobrem controle de serviços, admissão do laboratório, iSCSI e NTP; DNS, DHCP e o provisionamento real foram validados por testes de integração com evidências.
+- **Testes automatizados** (20) cobrem controle de serviços, admissão do laboratório, iSCSI, NTP, limite de login, expiração de sessão e auditoria; DNS, DHCP e o provisionamento real foram validados por testes de integração com evidências.
 - O laboratório depende do host físico ligado com o agente; com 15 GB de RAM, a capacidade foi limitada a 2 instâncias.
 - O experimento NTP mede o servidor a partir dele mesmo (sem carga de rede real).
 - **iSCSI sem CHAP**: o acesso depende do IQN declarado pelo cliente e da rede de origem; o `tgt` escuta em todas as interfaces (a NAT não recebe conexões de fora). Mudança na lista de um volume com sessão aberta vale para o próximo login.
 - O backend fala com o agente do laboratório pela **NAT do VirtualBox** (`10.0.2.2`), não por uma rede host-only dedicada como sugere o item 8.3.1.
-- A auditoria registra alterações, recusas e logins, **não consultas**; só o administrador acessa a auditoria (o operador não vê as próprias ações no painel).
-- Não há **limite de tentativas de login** além da auditoria das falhas.
+- A auditoria de consultas registra as páginas abertas; a métrica automática de 5 em 5 s não é registrada, para não inundar a trilha. Exportações não existem no console.
+- O limite de login fica em memória do processo (cache local do Django): reiniciar o console zera os contadores.
+- **Cookie `Secure`** depende de HTTPS (ver primeira limitação).
 - O laboratório foi medido só com o perfil **Leve**; o perfil Padrão (2 vCPU/3 GB) não foi medido. A imagem-base é identificada pelo snapshot (`v2`), sem checksum registrado.
 
 ---
@@ -450,3 +456,10 @@ mede o servidor, não a rede.
 - Projeto final: [`docs/ficha-projeto-final.md`](docs/ficha-projeto-final.md) (prints 20+).
 - Roteiro da apresentação: [`docs/roteiro-apresentacao.md`](docs/roteiro-apresentacao.md).
 - Mockup navegável da Parte 1: [`docs/mockup.html`](docs/mockup.html) (baixar e abrir no navegador).
+
+---
+
+## Contribuições
+
+- **Ygor Venceslau** — responsável pelo projeto: escolhas e registro do serviço exclusivo, preparação e operação das VMs (Debian, Ubuntu, imagem-base, host Fedora), instalação e execução de todos os testes, evidências e apresentação.
+- Desenvolvimento com apoio de assistente de IA (Claude, Anthropic), conforme orientação da disciplina: os commits com coautoria registram essa participação (`Co-Authored-By`).
