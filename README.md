@@ -4,6 +4,8 @@ IFCE · Engenharia de Software · Redes de Computadores II · Prof. Matias
 
 **Responsável:** Ygor Venceslau (ver [Contribuições](#contribuições)) · **Versão avaliada:** tag `entrega-final-n2-r2` (o hash do commit está na seção [Versão](#versão))
 
+📄 **Documentação completa em PDF** (evolução, implementação etapa por etapa, 55 evidências e anexos técnicos): [`docs/Console-N2-documentacao-completa.pdf`](docs/Console-N2-documentacao-completa.pdf) · texto-fonte em [`docs/documentacao-completa.md`](docs/documentacao-completa.md)
+
 Console web que centraliza a operação dos serviços de rede de uma pequena empresa fictícia
 (`empresa.test`) — aplicável a um laboratório como o do Campus Acopiara: serviços da N1
 (Apache, vsftpd, Postfix, Dovecot, OpenSSH), **DNS interno (BIND 9)**, **DHCP (Kea DHCPv4)**,
